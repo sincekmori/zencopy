@@ -23,7 +23,7 @@
     "demo-video": "bun scripts/demo-video.ts"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
     "@tauri-apps/plugin-log": "^2.10.2",
@@ -52,7 +52,7 @@
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/babel__core": "^7.20.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

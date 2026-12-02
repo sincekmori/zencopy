@@ -395,8 +395,7 @@ pub fn run() {
             // update item needs to appear or disappear. Its menu's clicks land
             // in the builder's on_menu_event.
             let tray = TrayIconBuilder::with_id("main")
-                .icon(tray_icon)
-                .icon_as_template(true)
+                .icon_templated(tray_icon)
                 .tooltip("ZenCopy")
                 .menu(&menu)
                 .build(app)?;

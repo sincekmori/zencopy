@@ -178,7 +178,7 @@ pub(crate) fn focus_with_server_time(window: &WebviewWindow) {
     let w = window.clone();
     window
         .run_on_main_thread(move || {
-            use gtk::glib::Cast;
+            use gtk::glib::object::Cast;
             use gtk::glib::translate::ToGlibPtr;
             use gtk::prelude::{GtkWindowExt, WidgetExt};
 

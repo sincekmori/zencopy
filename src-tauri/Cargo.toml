@@ -73,11 +73,13 @@ tauri-plugin-dialog = "2"
 
 # Linux focus workaround: present windows with a fresh X server timestamp so
 # Mutter's focus-stealing prevention accepts the request (see
-# `focus_with_server_time` in lib.rs). Both crates are already in the tree
-# via tauri/tao — this only makes them a direct dependency.
+# `focus_with_server_time` in windows.rs). Both crates are already in the tree
+# via tauri (gtk through tao and wry, gdkx11 through wry) — this only makes
+# them a direct dependency, on the gtk-rs line Tauri uses: one copy of GTK
+# may be linked, so these move with Tauri's (0.19 since Tauri 2.13).
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
-gdkx11 = "0.18"
+gtk = "0.19"
+gdkx11 = "0.19"
 
 [profile.release]
 codegen-units = 1
