@@ -53,7 +53,7 @@ encoding_rs = "0.8"
 chardetng = "1.0"
 # Rich (HTML) copies become Markdown for {{ text }} — the popup renders
 # Markdown, so inline code, bold, and links survive the round trip.
-htmd = "0.5"
+htmd = "0.7"
 # Office attachments (docx/pptx/xlsx) are sent as extracted text, not binary —
 # providers don't take OOXML, and text is far cheaper. zip + quick-xml unpack
 # docx/pptx (a shallow XML walk collects the text runs); calamine reads xlsx
