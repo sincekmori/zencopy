@@ -70,6 +70,17 @@ const locales = Object.fromEntries(
 // https://astro.build/config
 export default defineConfig({
   site: "https://zencopy.app",
+  // The dev server hands the browser only files under the workspace root,
+  // which Vite takes to be this folder (the repository declares no
+  // workspace), or files it has seen imported — and since Vite 8.4 an import
+  // seen on the server side no longer counts for the browser. A stylesheet a
+  // component imports in its frontmatter is such an import; a dev page
+  // carries it inline and loads it once more as a module, so that an edit
+  // lands without a reload, and for ../src/assets/hero-demo.css that second
+  // request was refused from 8.4 on (a 403, and an [ERROR] in the terminal
+  // at every landing page, an edit reloading the page) until the repository
+  // root was allowed. Dev server only: a build reads the files itself.
+  vite: { server: { fs: { allow: [".."] } } },
   markdown: {
     // rehype plugins only run on the unified pipeline, so it is selected
     // explicitly (the top-level rehypePlugins shorthand is deprecated, and
