@@ -41,12 +41,15 @@
  *  - `unhandled` (out): the commands the app invoked that the mock has no
  *               handler for — a screen that depends on one is not the app's,
  *               so a driver fails on any.
+ *  - `folders` (in): the prompt folders the user has added, each with the
+ *               prompts and rules it brings — a screen with somebody's
+ *               shared folder on it.
  *
  *  Mock data is the real thing where the dev server can reach it: the
  *  pre-installed prompts and default rules come from src-tauri/, not copies.
  */
 
-import rulesRaw from "../../src-tauri/rules.json?raw";
+import rulesRaw from "../../src-tauri/prompts/rules.json?raw";
 import promptsRs from "../../src-tauri/src/prompts.rs?raw";
 import { version } from "../../package.json";
 import type { HarnessGlobal, Replay } from "./harness-global.ts";
@@ -87,11 +90,12 @@ if (!params.has("welcome")) {
 
 // ---- Real data from src-tauri/, served by the dev server ----------------
 
-/** The order the app lists the pre-installed prompts in: DEFAULT_PROMPTS in
- *  src-tauri/src/prompts.rs, read off its `("zencopy-…", include_str!(…))`
- *  entries — the glob below would hand the files over by name instead. */
-const BUILTIN_ORDER = [...promptsRs.matchAll(/\("(zencopy-[a-z]+)", include_str!/gu)].map(
-  (match) => match[1],
+/** The pre-installed prompts' ids, in the order the app lists them:
+ *  DEFAULT_PROMPTS in src-tauri/src/prompts.rs, read off its
+ *  `builtin!("zencopy-…")` entries. Each id is its file's name, as every
+ *  prompt's is its file's place. */
+const BUILTIN_IDS = [...promptsRs.matchAll(/builtin!\("(zencopy-[a-z]+)"\)/gu)].map(
+  (match) => match[1] ?? "",
 );
 
 /** The pre-installed prompts, parsed from their real .md sources, in the
@@ -104,38 +108,34 @@ function builtinPrompts(): Record<string, unknown>[] {
     import: "default",
     eager: true,
   }) as Record<string, string>;
-  return parsePrompts(Object.values(sources)).toSorted(
-    (a, b) => BUILTIN_ORDER.indexOf(a.id) - BUILTIN_ORDER.indexOf(b.id),
-  );
+  return BUILTIN_IDS.map((id) => parsePrompt(id, sources[`/src-tauri/prompts/${id}.md`] ?? ""));
 }
 
-function parsePrompts(raws: string[]): { id: string; [key: string]: unknown }[] {
-  return raws.map((raw) => {
-    const [, front = "", ...rest] = raw.split("---\n");
-    const fields: Record<string, string> = {};
-    let block: string | undefined;
-    for (const line of front.split("\n")) {
-      const match = /^(\w+):\s*(.*)$/u.exec(line);
-      if (match?.[1] !== undefined && match[2] !== undefined) {
-        block = match[2] === "|-" ? match[1] : undefined;
-        fields[match[1]] = block === undefined ? match[2] : "";
-      } else if (block !== undefined && line.startsWith("  ")) {
-        fields[block] = `${fields[block]}${fields[block] === "" ? "" : "\n"}${line.trim()}`;
-      }
+function parsePrompt(id: string, raw: string): Record<string, unknown> {
+  const [, front = "", ...rest] = raw.split("---\n");
+  const fields: Record<string, string> = {};
+  let block: string | undefined;
+  for (const line of front.split("\n")) {
+    const match = /^(\w+):\s*(.*)$/u.exec(line);
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      block = match[2] === "|-" ? match[1] : undefined;
+      fields[match[1]] = block === undefined ? match[2] : "";
+    } else if (block !== undefined && line.startsWith("  ")) {
+      fields[block] = `${fields[block]}${fields[block] === "" ? "" : "\n"}${line.trim()}`;
     }
-    const id = fields["id"] ?? "";
-    return {
-      id,
-      label: fields["label"] ?? "",
-      instructions: fields["instructions"] ?? "",
-      prompt: rest.join("---\n").trim(),
-      // A pre-installed prompt's role is its id, and a run tries it before
-      // `default` (Prompt::role and Prompt::roles in prompts.rs).
-      role: id,
-      roles: [id, "default"],
-      origin: "builtin",
-    };
-  });
+  }
+  return {
+    id,
+    label: fields["label"] ?? "",
+    instructions: fields["instructions"] ?? "",
+    prompt: rest.join("---\n").trim(),
+    // A pre-installed prompt's role is its id, and a run tries it before
+    // `default` (Prompt::role and Prompt::roles in prompts.rs).
+    role: id,
+    roles: [id, "default"],
+    origin: "builtin",
+    folder: null,
+  };
 }
 
 /** The default rules, from the real rules.json. */
@@ -316,6 +316,11 @@ harness.emit = emit;
 /** Handlers by command — only what the app actually invokes; an unhandled
  *  command warns below and is noted for the driver, which is the signal to
  *  extend this map. */
+/** The prompt folders the driver seeded as added (see HarnessGlobal). */
+function addedFolders(): NonNullable<HarnessGlobal["folders"]> {
+  return harness.folders ?? [];
+}
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "plugin:store|load": () => 1,
   "plugin:store|get": (args) => {
@@ -366,8 +371,51 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "plugin:updater|check": () => null,
   // The trigger's last word on itself: nothing to report — it works.
   trigger_status: () => null,
-  list_prompts_ui: () => builtinPrompts(),
-  get_rules_ui: () => defaultRules(),
+  // The pre-installed prompts and the default rules, and what the folders a
+  // driver seeded add to each: their prompts after the built-ins, their rules
+  // beside the user's (none here).
+  list_prompts_ui: () => [
+    ...builtinPrompts(),
+    ...addedFolders().flatMap((folder) =>
+      folder.prompts.map((prompt) => ({
+        ...prompt,
+        role: null,
+        roles: ["default"],
+        origin: "shared",
+        folder: folder.name,
+      })),
+    ),
+  ],
+  get_rules_ui: () => ({
+    ...defaultRules(),
+    shared: addedFolders()
+      .filter((folder) => folder.rules.length > 0)
+      .map((folder) => ({ folder: folder.name, overrides: folder.rules })),
+  }),
+  list_prompt_folders: () =>
+    addedFolders().map(({ name, path, available }) => ({ name, path, available })),
+  // The buttons of the folder list: there is no picker to choose in and no
+  // file browser to open here; taking a folder off the list and moving it one
+  // place are just that.
+  add_prompt_folder: () => null,
+  open_prompt_folder: () => null,
+  remove_prompt_folder: (args) => {
+    harness.folders = addedFolders().filter((folder) => folder.name !== args["name"]);
+    return null;
+  },
+  move_prompt_folder: (args) => {
+    const folders = [...addedFolders()];
+    const at = folders.findIndex((folder) => folder.name === args["name"]);
+    const to = args["up"] === true ? at - 1 : at + 1;
+    const moved = folders[at];
+    const other = folders[to];
+    if (moved !== undefined && other !== undefined) {
+      folders[at] = other;
+      folders[to] = moved;
+      harness.folders = folders;
+    }
+    return null;
+  },
   read_usage_stats: () => [],
   read_catalog: () => catalogText(),
   app_info: () => ({

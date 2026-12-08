@@ -5,17 +5,18 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import * as z from "zod";
-import { createLogger } from "@/lib/log.ts";
+import { invokeChecked } from "@/lib/invoke.ts";
 
-const log = createLogger("prompts");
-
-/** An prompt as listed by Rust (`list_prompts_ui`), sorted by label.
+/** A prompt as listed by Rust (`list_prompts_ui`): the pre-installed ones,
+ *  then the user's by label, then each added folder's by label.
  *  `instructions` is the system prompt and `prompt` the user prompt body
  *  (both Liquid templates); "builtin" ships with the app and is immutable,
- *  "custom" is a local file. `role` is the catalog role the prompt names —
- *  its frontmatter's, or a pre-installed prompt's own id — which the
- *  settings forms show and edit; `roles` is what a run of it tries, in
- *  order (see CapturePayload's field of the same name). */
+ *  "custom" is a file of the user's own folder, and "shared" is a file of
+ *  the added folder named in `folder`, which the app reads and never writes.
+ *  `role` is the catalog role the prompt names — its frontmatter's, or a
+ *  pre-installed prompt's own id — which the settings forms show and edit;
+ *  `roles` is what a run of it tries, in order (see CapturePayload's field of
+ *  the same name). */
 const PromptInfoSchema = z.object({
   id: z.string(),
   label: z.string(),
@@ -23,7 +24,8 @@ const PromptInfoSchema = z.object({
   roles: z.array(z.string()),
   instructions: z.string(),
   prompt: z.string(),
-  origin: z.enum(["builtin", "custom"]),
+  origin: z.enum(["builtin", "custom", "shared"]),
+  folder: z.string().nullable(),
 });
 export type PromptInfo = z.infer<typeof PromptInfoSchema>;
 
@@ -33,18 +35,35 @@ export type PromptInfo = z.infer<typeof PromptInfoSchema>;
  *  DEFAULT_PROMPTS (pinned by a ts_mirror test there). */
 export const CUSTOM_PROMPT_ID = "zencopy-custom";
 
-export async function listPrompts(): Promise<PromptInfo[]> {
-  const raw = await invoke<PromptInfo[]>("list_prompts_ui");
-  const parsed = z.array(PromptInfoSchema).safeParse(raw);
-  if (!parsed.success) {
-    log.warn("list_prompts_ui returned an unexpected shape; using it as-is", parsed.error);
-    return raw;
+const PromptInfosSchema = z.array(PromptInfoSchema);
+
+/** The prompts by where they are listed: `plain` are the ones listed under
+ *  no folder's name — the pre-installed and the user's own — and `shared`
+ *  holds each added folder's under the folder's name. Every group keeps the
+ *  order the prompts came in. */
+export function promptsByFolder(prompts: PromptInfo[]): {
+  plain: PromptInfo[];
+  shared: Map<string, PromptInfo[]>;
+} {
+  const plain: PromptInfo[] = [];
+  const shared = new Map<string, PromptInfo[]>();
+  for (const prompt of prompts) {
+    if (prompt.folder === null) {
+      plain.push(prompt);
+    } else {
+      shared.set(prompt.folder, [...(shared.get(prompt.folder) ?? []), prompt]);
+    }
   }
-  return parsed.data;
+  return { plain, shared };
 }
 
-/** Create or update a custom prompt file; returns the id (derived from the
- *  label when omitted). Built-ins are immutable and cannot be targeted. */
+export function listPrompts(): Promise<PromptInfo[]> {
+  return invokeChecked("list_prompts_ui", PromptInfosSchema);
+}
+
+/** Create a prompt in the user's folder, or update the one of theirs that
+ *  `id` names; returns the id (a fresh one when omitted). A pre-installed
+ *  prompt and a shared one cannot be targeted. */
 export function savePrompt(input: {
   id?: string | undefined;
   label: string;
@@ -77,7 +96,7 @@ export function importPrompt(text: string): Promise<string> {
   return invoke<string>("import_prompt", { text });
 }
 
-/** Pick a local .md file with the native dialog and install it as an prompt;
+/** Pick a local .md file with the native dialog and install it as a prompt;
  *  resolves to the id, or null when the user cancels the picker. */
 export function importPromptFromFile(): Promise<string | null> {
   return invoke<string | null>("import_prompt_from_file");
@@ -129,27 +148,29 @@ export const EditableOverrideSchema = RulesOverrideSchema.extend({
     { error: "bounds-order" },
   );
 
+/** The rules an added folder brings: its overrides, each one's prompt by its
+ *  full id. */
+const SharedRulesSchema = z.object({
+  folder: z.string(),
+  overrides: z.array(RulesOverrideSchema),
+});
+
 /** Effective rules (`get_rules_ui`): which prompt each capture kind runs,
- *  plus the ordered overrides list (evaluated first — first match wins). */
+ *  plus the ordered overrides list (evaluated first — first match wins) and,
+ *  to read and not to edit, the overrides each added folder brings, which
+ *  are looked at after the user's own and before the kinds. */
 const RulesInfoSchema = z.object({
   by_kind: z.record(z.string(), z.string()),
   overrides: z.array(RulesOverrideSchema),
+  shared: z.array(SharedRulesSchema),
 });
 export type RulesInfo = z.infer<typeof RulesInfoSchema>;
 
-export async function getRules(): Promise<RulesInfo> {
-  const raw = await invoke<RulesInfo>("get_rules_ui");
-  const parsed = RulesInfoSchema.safeParse(raw);
-  if (!parsed.success) {
-    // Rust serialized something this schema no longer matches — a version
-    // skew bug. Warn and render the raw data rather than blanking the UI.
-    log.warn("get_rules_ui returned an unexpected shape; using it as-is", parsed.error);
-    return raw;
-  }
-  return parsed.data;
+export function getRules(): Promise<RulesInfo> {
+  return invokeChecked("get_rules_ui", RulesInfoSchema);
 }
 
-/** Route captures of `kind` to an prompt (undefined clears the assignment —
+/** Route captures of `kind` to a prompt (undefined clears the assignment —
  *  an omitted key reaches Rust as `None`). */
 export function setKindPrompt(kind: RoutableKind, id: string | undefined): Promise<void> {
   return invoke("set_kind_prompt", { kind, id });
@@ -158,4 +179,46 @@ export function setKindPrompt(kind: RoutableKind, id: string | undefined): Promi
 /** Replace the whole overrides list; array order is the priority. */
 export function setOverrides(overrides: RulesOverride[]): Promise<void> {
   return invoke("set_overrides", { overrides });
+}
+
+/** A prompt folder the user added (`list_prompt_folders`, in the order of
+ *  the list): the name it goes by — the first part of its prompts' ids — and
+ *  where it is. `available` is
+ *  whether it is there to be read right now: a folder on a drive that is
+ *  away stays listed, and its prompts come back with the drive. */
+const PromptFolderSchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  available: z.boolean(),
+});
+export type PromptFolder = z.infer<typeof PromptFolderSchema>;
+
+const PromptFoldersSchema = z.array(PromptFolderSchema);
+
+export function listPromptFolders(): Promise<PromptFolder[]> {
+  return invokeChecked("list_prompt_folders", PromptFoldersSchema);
+}
+
+/** Pick a folder with the native dialog and add it: its prompts and rules
+ *  are read from the next copy on. Resolves to the name it goes by, or null
+ *  when the user cancels the picker. */
+export function addPromptFolder(): Promise<string | null> {
+  return invoke<string | null>("add_prompt_folder");
+}
+
+/** Stop reading an added folder; the folder itself is not touched. */
+export function removePromptFolder(name: string): Promise<void> {
+  return invoke("remove_prompt_folder", { name });
+}
+
+/** Move an added folder one place up or down the list. The list's order is
+ *  the order the folders' rules are looked at, after the user's own. */
+export function movePromptFolder(name: string, up: boolean): Promise<void> {
+  return invoke("move_prompt_folder", { name, up });
+}
+
+/** Show a prompt folder in the system's file browser: the added one of that
+ *  name, or the user's own when no name is given. */
+export function openPromptFolder(name?: string): Promise<void> {
+  return invoke("open_prompt_folder", { name });
 }

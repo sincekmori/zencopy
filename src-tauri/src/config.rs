@@ -4,35 +4,53 @@ use crate::OrLog;
 use std::path::Path;
 use tauri::Manager;
 
-/// Where user config files (ai-sdk-catalog.json, rules.json, prompts/) are read
-/// from: the per-user app config dir, in dev and release alike — one
-/// predictable location (logged at startup). Defaults for rules and prompts
-/// are embedded in the binary, so this dir only ever *overrides*.
+/// Where user config files (ai-sdk-catalog.json, and prompts/ with the user's
+/// prompts and their rules.json) are read from: the per-user app config dir,
+/// in dev and release alike — one predictable location (logged at startup).
+/// Defaults for rules and prompts are embedded in the binary, so this dir
+/// only ever *overrides*.
 pub(crate) fn config_base(handle: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     handle.path().app_config_dir().ok()
 }
 
-/// Pre-installed prompts: authored as files in `src-tauri/prompts/` (kept as
-/// real .md so formatters and reviews see them), embedded into the binary at
-/// build time, and immutable at runtime — never shipped or seeded as files,
-/// local files with the same id are ignored, and the UI shows them read-only.
-/// Customization means adding *new* prompts.
 /// The tauri-plugin-store file; the frontend reads the same file via its own
 /// STORE_FILE constant in src/lib/settings.ts (kept in sync by a test below).
 pub(crate) const STORE_FILE: &str = "settings.json";
 
-/// A string setting from the settings store, if present and a string.
-pub(crate) fn store_str(handle: &tauri::AppHandle, key: &str) -> Option<String> {
+/// A setting from the settings store, if present.
+pub(crate) fn store_value(handle: &tauri::AppHandle, key: &str) -> Option<serde_json::Value> {
     use tauri_plugin_store::StoreExt;
 
-    let value = handle
-        .store(STORE_FILE)
-        .ok()
-        .and_then(|store| store.get(key));
-    value
-        .as_ref()
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned)
+    handle.store(STORE_FILE).ok()?.get(key)
+}
+
+/// A string setting from the settings store, if present and a string.
+pub(crate) fn store_str(handle: &tauri::AppHandle, key: &str) -> Option<String> {
+    store_value(handle, key)?.as_str().map(str::to_owned)
+}
+
+/// Put a setting into the settings store, and the store on disk: saved now,
+/// not left to the store's debounced auto-save, so that what Rust decided
+/// holds if the app is quit the next moment.
+pub(crate) fn store_set(
+    handle: &tauri::AppHandle,
+    key: &str,
+    value: impl Into<serde_json::Value>,
+) -> Result<(), String> {
+    use tauri_plugin_store::StoreExt;
+
+    let store = handle.store(STORE_FILE).map_err(|e| e.to_string())?;
+    store.set(key, value);
+    store.save().map_err(|e| e.to_string())
+}
+
+/// Write a config file, making the folders that lead to it on the way: the
+/// config dir and what is in it only come to be when something is written.
+pub(crate) fn write_file(path: &Path, content: &str) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(path, content).map_err(|e| e.to_string())
 }
 
 /// The catalog config file, named after the schema that defines it
@@ -180,9 +198,7 @@ pub(crate) fn read_catalog(app: tauri::AppHandle) -> Result<String, String> {
 pub(crate) fn write_catalog(app: tauri::AppHandle, json: String) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
     let dir = config_base(&app).ok_or_else(|| "config dir unavailable".to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join(CATALOG_FILE), json).map_err(|e| e.to_string())?;
-    Ok(())
+    write_file(&dir.join(CATALOG_FILE), &json)
 }
 
 /// A directory of its own for a test to write in: under the system's temp
@@ -190,7 +206,7 @@ pub(crate) fn write_catalog(app: tauri::AppHandle, json: String) -> Result<(), S
 #[cfg(test)]
 pub(crate) fn scratch_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("zencopy-{name}-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    remove_dir_sparing(&dir, None).expect("what an earlier run left there can be removed");
     dir
 }
 

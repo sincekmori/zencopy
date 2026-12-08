@@ -2,6 +2,7 @@
 //! the system file browser.
 
 use crate::OrLog;
+use std::path::Path;
 use tauri::Manager;
 
 /// Open an https URL in the default browser. Called with literal URLs from our
@@ -23,21 +24,29 @@ pub(crate) fn open_url(app: tauri::AppHandle, url: String) {
     }
 }
 
+/// Show a folder in the system file browser.
+pub(crate) fn open_dir(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Show a folder of the app's own in the system file browser. It is created
+/// first: a fresh install may not have written there yet, and some file
+/// browsers silently do nothing on a missing path.
+pub(crate) fn open_own_dir(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).or_log("create a folder to open");
+    open_dir(app, dir)
+}
+
 /// Open the log directory in the system file browser — About's "Logs" link.
 /// Exists so a support conversation can be "click Logs, send me the file"
-/// instead of walking someone through hidden platform paths. The directory is
-/// created first: a fresh install may not have logged anything yet, and some
-/// file browsers silently do nothing on a missing path.
+/// instead of walking someone through hidden platform paths.
 #[tauri::command]
 pub(crate) fn open_log_dir(app: tauri::AppHandle) {
-    use tauri_plugin_opener::OpenerExt;
     match app.path().app_log_dir() {
-        Ok(dir) => {
-            std::fs::create_dir_all(&dir).or_log("create the log directory");
-            app.opener()
-                .open_path(dir.to_string_lossy(), None::<&str>)
-                .or_log("open the log directory");
-        }
+        Ok(dir) => open_own_dir(&app, &dir).or_log("open the log directory"),
         Err(error) => log::warn!("log directory unavailable: {error}"),
     }
 }

@@ -181,15 +181,19 @@ export const vi: Messages = {
     failed: (reason) => `Thất bại: ${reason}`,
     importNotAPrompt: "Không phải prompt: cần frontmatter YAML `---`, sau đó là nội dung prompt.",
     importNoLabel: "Prompt này không có label.",
-    importInvalidId: (id) => `Id prompt không hợp lệ: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' là id của prompt dựng sẵn — hãy đổi id trong tệp rồi thử lại.`,
-    importReservedId: (id) =>
-      `'${id}' bắt đầu bằng 'zencopy-' — tiền tố id này được dành riêng cho các prompt cài sẵn.`,
-    importIdExists: (id) =>
-      `Đã có prompt với id '${id}' — hãy xóa nó trước, hoặc đổi id trong tệp.`,
     importTooLarge: "Tệp quá lớn để nhập dưới dạng prompt.",
     labelExists: (label) => `Đã có prompt tên '${label}' — hãy chọn tên khác.`,
+    foldersTitle: "Thư mục",
+    foldersHint:
+      "Thêm một thư mục để dùng các prompt và quy tắc trong đó. Với thư mục được chia sẻ, thay đổi của chủ thư mục cũng đến được với bạn.",
+    addFolder: "Thêm thư mục",
+    openOwnFolder: "Mở thư mục của bạn",
+    openFolder: "Mở thư mục",
+    removeFolder: "Bỏ khỏi danh sách",
+    folderMissing: "Hiện không tìm thấy thư mục này.",
+    folderEmpty: "Thư mục này không có prompt nào.",
+    folderExists: (name) => `Thư mục này đã được thêm với tên "${name}".`,
+    folderOwn: "Đây là thư mục prompt của chính bạn; thư mục này đã được dùng sẵn.",
   },
   rules: {
     title: "Quy tắc",
@@ -220,6 +224,7 @@ export const vi: Messages = {
     needsValidBounds: "Số ký tự tối thiểu không được vượt quá tối đa.",
     moveUp: "Lên",
     moveDown: "Xuống",
+    sharedTitle: (folder) => `Quy tắc từ "${folder}" (được xét sau quy tắc của bạn)`,
   },
   ai: {
     title: "AI",

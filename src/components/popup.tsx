@@ -433,7 +433,7 @@ export function Popup(): React.JSX.Element {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // The full-list prompt palette (the long tail beyond the quick slots).
   const [menuOpen, setMenuOpen] = useState(false);
-  // Filter text inside the palette, for finding an prompt among many.
+  // Filter text inside the palette, for finding a prompt among many.
   const [menuFilter, setMenuFilter] = useState("");
   const [prompts, setPrompts] = useState<PromptInfo[]>([]);
   // The prompt ids bound to the number keys (settings), in slot order.
@@ -480,7 +480,7 @@ export function Popup(): React.JSX.Element {
     { payload: CapturePayload; prior: Exchange[]; question?: string | undefined } | undefined
   >(undefined);
   // What each kept result was produced WITH (roles + instructions + prompt at
-  // run time): editing an prompt and re-copying the same test text must run
+  // run time): editing a prompt and re-copying the same test text must run
   // the new definition, not parrot the old result — that edit-and-retry loop
   // is exactly how prompts get written.
   const ranDefinition = useRef(new Map<string, string>());
@@ -999,22 +999,27 @@ export function Popup(): React.JSX.Element {
   };
 
   // The palette: the full prompt list, for the long tail beyond the quick
-  // slots. Re-read from disk on every open, so file edits show up immediately.
+  // slots. It opens at once on the list at hand, and the list is re-read from
+  // disk on every open, so file edits show up a moment later — a folder on a
+  // drive slow to answer must not keep the palette shut.
   const toggleMenu = (): void => {
     if (menuOpen) {
       setMenuOpen(false);
       return;
     }
     setMenuFilter("");
+    setMenuOpen(true);
     void (async () => {
       try {
         setPrompts(await listPrompts());
-        setMenuOpen(true);
       } catch (error) {
         log.error("listing prompts failed", error);
       }
     })();
   };
+
+  // What the palette's filter field asks for, as the list is searched.
+  const needle = menuFilter.trim().toLowerCase();
 
   const switchPrompt = (prompt: PromptInfo): void => {
     setMenuOpen(false);
@@ -1031,7 +1036,7 @@ export function Popup(): React.JSX.Element {
       runnable: true,
     };
     startView();
-    // An prompt that already ran (or is still streaming) just becomes the
+    // A prompt that already ran (or is still streaming) just becomes the
     // view: the derived result shows its kept text or its live stream — no
     // cancellation, no silent re-execution; Retry is the explicit re-run.
     if (results.has(prompt.id)) {
@@ -1320,10 +1325,11 @@ export function Popup(): React.JSX.Element {
             />
             <div className="max-h-[45svh] overflow-auto">
               {prompts
+                // Found by its name, or by the folder it comes from.
                 .filter((prompt) =>
-                  promptLabel(prompt.id, prompt.label)
+                  `${promptLabel(prompt.id, prompt.label)}\n${prompt.folder ?? ""}`
                     .toLowerCase()
-                    .includes(menuFilter.trim().toLowerCase()),
+                    .includes(needle),
                 )
                 .map((prompt) => (
                   <button
@@ -1342,6 +1348,13 @@ export function Popup(): React.JSX.Element {
                       )}
                     />
                     <span className="truncate">{promptLabel(prompt.id, prompt.label)}</span>
+                    {/* Whose it is, for a prompt of an added folder: two
+                        folders may each hold a "Summary". */}
+                    {prompt.folder === null ? undefined : (
+                      <span className="ms-auto max-w-[45%] shrink-0 truncate text-muted-foreground">
+                        {prompt.folder}
+                      </span>
+                    )}
                     {prompt.id === CUSTOM_PROMPT_ID ? (
                       <PenLine className="ms-auto size-3 shrink-0 opacity-70" />
                     ) : undefined}

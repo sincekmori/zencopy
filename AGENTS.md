@@ -220,16 +220,32 @@ Keep the summary line short and factual; put the "why" and any surprising contex
   The id carries the prefix no user's prompt can take, so a role a user makes up for prompts of their own (`summarize`) never moves a pre-installed one.
   Rust says which roles a run tries and in what order, and the frontend takes the first one the config maps (`roleFor` in [src/lib/llm-impl.ts](src/lib/llm-impl.ts)) without telling one prompt from another — so a prompt that joins or leaves `DEFAULT_PROMPTS` needs no change for its role, and its file declares none (a test fails one that does).
   A user's prompt is the opposite on purpose: the role its frontmatter names must be mapped, or the run is a config error, so a prompt sent to a local model never reaches another over a typo.
+- **A prompt is known by where its file is, and a prompt folder is what gets shared.**
+  Every prompt folder has one shape — Markdown files, in subfolders or not, each a prompt, and a `rules.json` beside them — and [src-tauri/src/folders.rs](src-tauri/src/folders.rs) is where folders are found and walked.
+  The user's own is `prompts/` in the config dir, the only one the app writes to; the others are folders added in the settings window (the settings store's `promptFolders`, a list of each one's name and path, in the order the window shows them and its arrows arrange), which the app only reads and re-reads at every copy, so a folder somebody shares through their file sync stays current; the pre-installed prompts are one more folder of that shape, [src-tauri/prompts/](src-tauri/prompts/), embedded at build time with the default rules beside them.
+  A prompt's id is its file's path in its folder without `.md`, behind the folder's name for an added one (`Team/mail/reply`): no frontmatter states an id, and a pre-installed prompt's file is named after its id (`zencopy-summarize.md`).
+  A name of one part under the reserved `zencopy-` prefix belongs to the pre-installed prompts in every folder alike: a file of that name defines nothing, and a rule that says the name means the pre-installed prompt, this version's or a later one's.
+  The loader ([src-tauri/src/prompts.rs](src-tauri/src/prompts.rs)) decides what each prompt is — pre-installed, the user's, or shared — and keeps the file it came from, so saving, deleting and exporting act on a prompt it listed, never on a path made up from an id.
+  Precedence is pre-installed, then the user's, then the added folders in the order of their list, which is the user's to arrange; the same order holds for rules — the user's overrides, each added folder's, then the user's kind map — and every `rules.json` is read one way: a rule names a prompt by its path in the folder the file is in, so a folder reads the same wherever it is added and under whatever name.
+  Only an added folder's word on the capture kinds is not read.
+  A rule whose prompt is not there is passed over and a kind whose prompt is not there runs the pre-installed default: a shared prompt comes and goes with its folder.
+  A label is unique among the prompts listed without a folder's name (the pre-installed and the user's); a shared prompt is listed under its folder's name, and what its owner calls it is no obstacle to the user's.
+  The walk follows no links, passes over names starting with a dot, and stops after 5,000 files and folders, so a folder added by mistake costs a bounded look at every copy; a file with no frontmatter is a README and is not logged, one with broken frontmatter is.
+  What the loaders find wrong is said once per run (`warn_once` in [src-tauri/src/lib.rs](src-tauri/src/lib.rs)), not at every copy: the files are re-read each time, and a shared folder's are not the log's reader's to mend.
+  The commands that read the folders are `(async)`, off the main thread — every window runs on it, and on macOS the key listener — so the settings window numbers its reloads and drops an answer that a later one has overtaken.
+  The app knows nothing of what keeps a folder current — a file sync service, a network drive, a checkout — so the UI and the docs name no service: a folder is whatever the system shows as one.
+  Read from the source and not yet seen running: a file a sync client keeps online-only on Windows — a placeholder of the Cloud Files API — is a plain file to Rust's `file_type()` (a placeholder's reparse tag is no name surrogate), so the walk reads it.
 
 ## Where to look first
 
-| You want to change…           | Start here                                                                                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The popup (copy → AI result)  | [src/components/popup.tsx](src/components/popup.tsx)                                                                                                        |
-| Settings window               | [src/components/settings.tsx](src/components/settings.tsx)                                                                                                  |
-| About window                  | [src/components/about.tsx](src/components/about.tsx)                                                                                                        |
-| AI provider / catalog         | [src/lib/llm.ts](src/lib/llm.ts); `ai-sdk-catalog.json` lives in the app config dir                                                                         |
-| Global trigger, tray, windows | [src-tauri/src/lib.rs](src-tauri/src/lib.rs) (wiring), [src-tauri/src/tray.rs](src-tauri/src/tray.rs), [src-tauri/src/windows.rs](src-tauri/src/windows.rs) |
-| Prompt templates              | [src-tauri/prompts/](src-tauri/prompts/) (pre-installed, embedded at build time, immutable at runtime); user prompts live in the app config dir             |
-| Homepage / docs (zencopy.app) | [site/](site/) — Astro + Starlight, deployed via Cloudflare Workers                                                                                         |
-| The brand mark and icons      | [src/lib/brand.ts](src/lib/brand.ts) — nothing else: every icon is rendered from it when the app or the site is built; the name is text                     |
+| You want to change…           | Start here                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The popup (copy → AI result)  | [src/components/popup.tsx](src/components/popup.tsx)                                                                                                         |
+| Settings window               | [src/components/settings.tsx](src/components/settings.tsx)                                                                                                   |
+| About window                  | [src/components/about.tsx](src/components/about.tsx)                                                                                                         |
+| AI provider / catalog         | [src/lib/llm.ts](src/lib/llm.ts); `ai-sdk-catalog.json` lives in the app config dir                                                                          |
+| Global trigger, tray, windows | [src-tauri/src/lib.rs](src-tauri/src/lib.rs) (wiring), [src-tauri/src/tray.rs](src-tauri/src/tray.rs), [src-tauri/src/windows.rs](src-tauri/src/windows.rs)  |
+| Prompt templates              | [src-tauri/prompts/](src-tauri/prompts/) (pre-installed, embedded at build time, immutable at runtime); the user's live in `prompts/` of the app config dir  |
+| Prompt folders, shared ones   | [src-tauri/src/folders.rs](src-tauri/src/folders.rs) (where prompts and rules are read from), [src-tauri/src/rules.rs](src-tauri/src/rules.rs) (their order) |
+| Homepage / docs (zencopy.app) | [site/](site/) — Astro + Starlight, deployed via Cloudflare Workers                                                                                          |
+| The brand mark and icons      | [src/lib/brand.ts](src/lib/brand.ts) — nothing else: every icon is rendered from it when the app or the site is built; the name is text                      |

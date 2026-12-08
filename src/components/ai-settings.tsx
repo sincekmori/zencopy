@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, ExternalLink, Eye, LoaderCircle } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { TextLink } from "@/components/ui/text-link.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { FIELD } from "@/components/ui/field.ts";
 import {
@@ -362,9 +363,7 @@ export function AiSettings(): React.JSX.Element {
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
             {t.ai.advancedHint}{" "}
-            <button
-              type="button"
-              className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground"
+            <TextLink
               onClick={() => {
                 // Our own Recipes page (copy-paste setups); it links on to the
                 // full ai-sdk-catalog schema for the rest.
@@ -373,7 +372,7 @@ export function AiSettings(): React.JSX.Element {
             >
               {t.ai.examplesLink}
               <ExternalLink className="size-3" />
-            </button>
+            </TextLink>
           </p>
           {(() => {
             // Guarded only when the JSON actually contains an inline key.
@@ -482,16 +481,15 @@ export function AiSettings(): React.JSX.Element {
             />
             <span className="text-[11px] text-muted-foreground/80">{t.ai.apiKeyHint}</span>
             {selected === "google" ? (
-              <button
-                type="button"
-                className="inline-flex items-center gap-0.5 self-start text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              <TextLink
+                className="self-start text-[11px] text-muted-foreground"
                 onClick={() => {
                   void invoke("open_url", { url: FREE_KEY_URL });
                 }}
               >
                 {t.ai.freeKeyLink}
                 <ExternalLink className="size-3" />
-              </button>
+              </TextLink>
             ) : undefined}
           </label>
 

@@ -227,20 +227,37 @@ export interface Messages {
     removeConfirm: (label: string) => string;
     failed: (reason: string) => string;
     /** Import failures, mapped from the structured error codes import_prompt
-     *  (src-tauri) rejects with; `id` is the offending prompt id. `label` and
-     *  `id` name literal fields of the prompt file — keep them untranslated. */
+     *  (src-tauri) rejects with. `label` names a literal field of the prompt
+     *  file — keep it untranslated. */
     importNotAPrompt: string;
     importNoLabel: string;
-    importInvalidId: (id: string) => string;
-    importBuiltinId: (id: string) => string;
-    /** A save or import whose id claims the reserved `zencopy-` prefix. */
-    importReservedId: (id: string) => string;
-    importIdExists: (id: string) => string;
     importTooLarge: string;
     /** Rejection for a save or import whose label duplicates an existing
      *  prompt's — labels are the only identity users see, so they must stay
      *  unique. Used for both the frontend pre-check and the Rust backstop. */
     labelExists: (label: string) => string;
+    /** The folders the user added to read prompts and rules from — one
+     *  somebody shares with them, kept current by its owner's file sync
+     *  (src-tauri/src/folders.rs). The title and hint head the list, under
+     *  the user's own prompts. */
+    foldersTitle: string;
+    foldersHint: string;
+    addFolder: string;
+    /** Opens the user's own prompt folder in the file browser: the files to
+     *  copy when setting a folder up for somebody. */
+    openOwnFolder: string;
+    /** On an added folder's row: show it in the file browser, and stop
+     *  reading it (the folder itself is not touched). */
+    openFolder: string;
+    removeFolder: string;
+    /** In place of an added folder's prompts: the folder is not there right
+     *  now (a drive that is away), or holds no prompt. */
+    folderMissing: string;
+    folderEmpty: string;
+    /** Why a picked folder was not added: it is listed already — the
+     *  argument is the name it goes by — or it is the user's own. */
+    folderExists: (name: string) => string;
+    folderOwn: string;
   };
   rules: {
     title: string;
@@ -274,6 +291,10 @@ export interface Messages {
     needsValidBounds: string;
     moveUp: string;
     moveDown: string;
+    /** Caption over the rules an added folder brings, which are read and not
+     *  edited here; the argument is the folder's name. It also says where
+     *  they stand: after the user's own rules. */
+    sharedTitle: (folder: string) => string;
   };
   ai: {
     title: string;

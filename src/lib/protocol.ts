@@ -48,7 +48,7 @@ export function composeInstructions(instructions: string, userContext: string): 
  * attachments ride along — their full paths in an `<attached_files>` section,
  * so the model can tell the file parts apart (a file part's `filename` is not
  * reliably forwarded by every provider, and full paths carry context — folder,
- * project — an prompt may need). No files, no tag. A Custom run's typed
+ * project — a prompt may need). No files, no tag. A Custom run's typed
  * `instruction` closes the message in its own `<instruction>` section: last,
  * and tagged, so the copied input can never masquerade as the request.
  */

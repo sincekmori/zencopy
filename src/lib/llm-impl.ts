@@ -238,8 +238,8 @@ async function builtinExamples(): Promise<{ label: string; instructions: string 
 }
 
 /**
- * Draft an prompt instruction from the user's rough description, using the
- * default role. Same failure modes as an prompt run (NOT_CONFIGURED,
+ * Draft a prompt instruction from the user's rough description, using the
+ * default role. Same failure modes as a prompt run (NOT_CONFIGURED,
  * INVALID_CONFIG, EMPTY_RESULT); bounded like the connection test.
  */
 export async function draftInstruction(description: string): Promise<string> {
@@ -297,7 +297,7 @@ liquid.registerFilter("language_of", (value: unknown): string => {
 });
 
 /**
- * Stream an prompt: render its Liquid templates, then stream the model's text,
+ * Stream a prompt: render its Liquid templates, then stream the model's text,
  * revealing only the text between the result tags. `onChunk` receives the
  * text-so-far; the returned promise resolves with the final text (or what
  * streamed before `signal` aborted).

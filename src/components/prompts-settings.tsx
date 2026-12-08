@@ -7,15 +7,19 @@ import {
   Download,
   Eye,
   ExternalLink,
+  FolderOpen,
+  FolderPlus,
   LoaderCircle,
   Pencil,
   Plus,
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as z from "zod";
+import { PromptOptions } from "@/components/prompt-options.tsx";
 import { QuickPromptsSettings } from "@/components/quick-prompts-settings.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/alert-dialog.tsx";
@@ -27,8 +31,11 @@ import {
   RULE_EDITOR_SCENARIO,
 } from "@/lib/screenshot-scenarios.ts";
 import { Select } from "@/components/ui/select.tsx";
+import { TextLink } from "@/components/ui/text-link.tsx";
 import { FIELD } from "@/components/ui/field.ts";
 import {
+  addPromptFolder,
+  type PromptFolder,
   type PromptInfo,
   deletePrompt,
   EditableOverrideSchema,
@@ -36,7 +43,12 @@ import {
   getRules,
   importPrompt,
   importPromptFromFile,
+  listPromptFolders,
+  movePromptFolder,
   listPrompts,
+  openPromptFolder,
+  promptsByFolder,
+  removePromptFolder,
   ROUTABLE_KINDS,
   type RoutableKind,
   type RulesInfo,
@@ -57,13 +69,14 @@ import { siteUrl } from "@/lib/site.ts";
 
 const log = createLogger("prompts-settings");
 
-// The structured failure import_prompt / save_prompt (src-tauri) reject with.
+// The structured failure import_prompt / save_prompt / add_prompt_folder
+// (src-tauri) reject with.
 const PromptErrorSchema = z.object({
   code: z.string(),
   detail: z.string().nullish(),
 });
 
-/** Localize an prompt failure; anything not shaped like an PromptError (a
+/** Localize a prompt failure; anything not shaped like a PromptError (a
  *  network error, a bug) falls back to the generic failed(reason). */
 function promptErrorText(t: Messages, error: unknown): string {
   const parsed = PromptErrorSchema.safeParse(error);
@@ -72,23 +85,11 @@ function promptErrorText(t: Messages, error: unknown): string {
   }
   const detail = parsed.data.detail ?? "";
   switch (parsed.data.code) {
-    case "not-an-prompt": {
+    case "not-a-prompt": {
       return t.prompts.importNotAPrompt;
     }
     case "no-label": {
       return t.prompts.importNoLabel;
-    }
-    case "invalid-id": {
-      return t.prompts.importInvalidId(detail);
-    }
-    case "builtin-id": {
-      return t.prompts.importBuiltinId(detail);
-    }
-    case "reserved-id": {
-      return t.prompts.importReservedId(detail);
-    }
-    case "id-exists": {
-      return t.prompts.importIdExists(detail);
     }
     case "label-exists": {
       return t.prompts.labelExists(detail);
@@ -96,15 +97,153 @@ function promptErrorText(t: Messages, error: unknown): string {
     case "file-too-large": {
       return t.prompts.importTooLarge;
     }
+    case "exists": {
+      return t.prompts.folderExists(detail);
+    }
+    case "own": {
+      return t.prompts.folderOwn;
+    }
     default: {
       return t.prompts.failed((detail === "" ? parsed.data.code : detail).slice(0, 200));
     }
   }
 }
 
-/** What the form shows. `id` present = an existing prompt; `locked` = a
- *  built-in opened read-only (they are immutable, but worth reading — they
- *  double as examples). */
+/** Run something the tab asked for. A failure is logged and comes back as
+ *  the sentence to show for it; success comes back as nothing to show. */
+async function failure(
+  t: Messages,
+  what: string,
+  run: () => Promise<unknown>,
+): Promise<string | undefined> {
+  try {
+    await run();
+    return undefined;
+  } catch (error) {
+    log.error(`${what} failed`, error);
+    return promptErrorText(t, error);
+  }
+}
+
+/** Everything the tab lists, read together — or nothing, with a log line,
+ *  when a command fails. */
+async function loadLists(): Promise<
+  { prompts: PromptInfo[]; rules: RulesInfo; folders: PromptFolder[] } | undefined
+> {
+  try {
+    const [prompts, rules, folders] = await Promise.all([
+      listPrompts(),
+      getRules(),
+      listPromptFolders(),
+    ]);
+    return { prompts, rules, folders };
+  } catch (error) {
+    log.error("listing prompts failed", error);
+    return undefined;
+  }
+}
+
+/** A row's action: an icon alone, named for assistive technology and on
+ *  hover. */
+function IconAction({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean | undefined;
+  onClick: () => void;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** The two arrows that move a row one place up or down a list whose order
+ *  is a priority: the user's rules, and the folders they added. */
+function MoveArrows({
+  first,
+  last,
+  onMove,
+}: {
+  first: boolean;
+  last: boolean;
+  onMove: (delta: -1 | 1) => void;
+}): React.JSX.Element {
+  const t = useT();
+  const arrow = "text-muted-foreground/50 hover:text-foreground disabled:opacity-25";
+  return (
+    <span className="flex shrink-0 flex-col">
+      <button
+        type="button"
+        aria-label={t.rules.moveUp}
+        title={t.rules.moveUp}
+        disabled={first}
+        className={arrow}
+        onClick={() => {
+          onMove(-1);
+        }}
+      >
+        <ChevronUp className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label={t.rules.moveDown}
+        title={t.rules.moveDown}
+        disabled={last}
+        className={arrow}
+        onClick={() => {
+          onMove(1);
+        }}
+      >
+        <ChevronDown className="size-3.5" />
+      </button>
+    </span>
+  );
+}
+
+/** One of the rule editor's wildcard fields: a pattern a text of the copy is
+ *  matched against, with an example of one as its placeholder. */
+function PatternField({
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}): React.JSX.Element {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <input
+        className={FIELD}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    </label>
+  );
+}
+
+/** What the form shows. `id` present = an existing prompt; `locked` = one
+ *  opened read-only: a built-in (immutable, but worth reading — they double
+ *  as examples) or a prompt of an added folder (its owner's to change). */
 interface Draft {
   id?: string;
   label: string;
@@ -148,6 +287,9 @@ export function PromptsSettings(): React.JSX.Element {
   const locale = useLocale();
   const promptLabel = usePromptLabel();
   const [prompts, setPrompts] = useState<PromptInfo[]>([]);
+  // The folders the user added; their prompts are in `prompts`, each naming
+  // its folder.
+  const [folders, setFolders] = useState<PromptFolder[]>([]);
   // Screenshot scenarios (dev-only, see src/lib/screenshot.ts) start with the
   // matching dialog already open, so the harness shoots without clicking; the
   // DEV check is a build-time constant, so none of this ships.
@@ -169,7 +311,7 @@ export function PromptsSettings(): React.JSX.Element {
   };
   // The effective kind → prompt assignments, kept in the same reload path as
   // the list so the selects and the prompt list never disagree.
-  const [rules, setRules] = useState<RulesInfo>({ by_kind: {}, overrides: [] });
+  const [rules, setRules] = useState<RulesInfo>({ by_kind: {}, overrides: [], shared: [] });
   const [rulesError, setRulesError] = useState<string | undefined>(undefined);
   // The override rule being added or edited, if any.
   const [rule, setRule] = useState<RuleDraft | undefined>(() =>
@@ -188,22 +330,28 @@ export function PromptsSettings(): React.JSX.Element {
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState<string | undefined>(undefined);
 
+  // Counts the reloads, so an answer a later reload has overtaken is dropped:
+  // the commands read the folders off the main thread, and two of them may
+  // come back in either order.
+  const reloads = useRef(0);
   // useCallback deliberately: reload is a useEffect dependency below, and the
   // focus listener must not resubscribe every render if the compiler bails.
   const reload = useCallback((): void => {
+    reloads.current += 1;
+    const asked = reloads.current;
     void (async () => {
-      try {
-        const [list, routes] = await Promise.all([listPrompts(), getRules()]);
-        setPrompts(list);
-        setRules(routes);
-      } catch (error) {
-        log.error("listing prompts failed", error);
+      const lists = await loadLists();
+      if (lists !== undefined && reloads.current === asked) {
+        setPrompts(lists.prompts);
+        setRules(lists.rules);
+        setFolders(lists.folders);
       }
     })();
   }, []);
 
   // Load on mount, and again when the window regains focus — so prompts the
-  // user edits as files on disk show up without reopening the window.
+  // user edits as files on disk, and what an added folder's owner changed,
+  // show up without reopening the window.
   useEffect(() => {
     reload();
     let cancelled = false;
@@ -248,8 +396,19 @@ export function PromptsSettings(): React.JSX.Element {
       instructions: prompt.instructions,
       prompt: prompt.prompt,
       role: prompt.role ?? "",
-      locked: prompt.origin === "builtin",
+      locked: prompt.origin !== "custom",
     });
+  };
+
+  // What the lists' buttons do: run it, show how it failed if it did, and
+  // list anew — the list is what says it worked. The old failure goes first:
+  // a folder picker can stay open a long while.
+  const listAction = (what: string, run: () => Promise<unknown>): void => {
+    setFormError(undefined);
+    void (async () => {
+      setFormError(await failure(t, what, run));
+      reload();
+    })();
   };
 
   // The template guide on zencopy.app, in the user's language: the
@@ -302,13 +461,17 @@ export function PromptsSettings(): React.JSX.Element {
       return;
     }
     setFormError(undefined);
-    // Labels are the only identity users ever see, so they must be unique.
-    // Rust enforces this against the stored (English) labels; this extra pass
-    // also catches collisions with a built-in's *localized* display name
-    // ("翻訳"), which only the frontend can resolve.
+    // Among the prompts listed without a folder's name — the pre-installed
+    // ones and the user's own — the label is the only identity users ever
+    // see, so it must be unique there. Rust enforces this against the stored
+    // (English) labels; this extra pass also catches collisions with a
+    // built-in's *localized* display name ("翻訳"), which only the frontend
+    // can resolve. A shared prompt's label is no obstacle: it is listed under
+    // its folder's name.
     const wanted = draft.label.trim().toLowerCase();
     const duplicate = prompts.some(
       (prompt) =>
+        prompt.folder === null &&
         prompt.id !== draft.id &&
         promptLabel(prompt.id, prompt.label).trim().toLowerCase() === wanted,
     );
@@ -324,13 +487,11 @@ export function PromptsSettings(): React.JSX.Element {
       role: draft.role.trim() === "" ? undefined : draft.role.trim(),
     };
     void (async () => {
-      try {
-        await savePrompt(edited);
+      const failed = await failure(t, "saving prompt", () => savePrompt(edited));
+      setFormError(failed);
+      if (failed === undefined) {
         showDraft(undefined);
         reload();
-      } catch (error) {
-        log.error("saving prompt failed", error);
-        setFormError(promptErrorText(t, error));
       }
     })();
   };
@@ -338,75 +499,44 @@ export function PromptsSettings(): React.JSX.Element {
   // Deleting a prompt destroys an authored .md with no undo — ask first.
   const [deleting, setDeleting] = useState<PromptInfo | undefined>(undefined);
 
-  const remove = (prompt: PromptInfo): void => {
-    setFormError(undefined);
-    void (async () => {
-      try {
-        await deletePrompt(prompt.id);
-        reload();
-      } catch (error) {
-        log.error("deleting prompt failed", error);
-        setFormError(t.prompts.failed(errorMessage(error).slice(0, 200)));
-      }
-    })();
-  };
-
   // Export = save the prompt's .md into Downloads, browser-download style
   // (Rust reveals the file — that reveal is the real feedback; the transient
   // check here covers the case where the reveal is disabled or slow).
   const exportFile = (id: string): void => {
     void (async () => {
-      try {
-        await exportPromptFile(id);
+      const failed = await failure(t, "exporting prompt", () => exportPromptFile(id));
+      setFormError(failed);
+      if (failed === undefined) {
         setExportedId(id);
         globalThis.setTimeout(() => {
           setExportedId((prev) => (prev === id ? undefined : prev));
         }, 1500);
-      } catch (error) {
-        log.error("exporting prompt failed", error);
-        setFormError(t.prompts.failed(errorMessage(error).slice(0, 200)));
       }
     })();
   };
 
-  // One path for both import sources: pasted text and a fetched URL.
   const closeImport = (): void => {
     setImportOpen(false);
     setImportError(undefined);
   };
 
-  const importFrom = (load: () => Promise<string>): void => {
+  // The import dialog's two ways in: the text pasted into it, and a file from
+  // the native picker (Rust owns that dialog and the read). Either answers
+  // with the new prompt's id — the picker with null when it was cancelled,
+  // which is no error and leaves the dialog open.
+  const importWith = (what: string, run: () => Promise<string | null>): void => {
     setImportError(undefined);
     setImportBusy(true);
     void (async () => {
       try {
-        await importPrompt(await load());
-        setImportOpen(false);
-        setImportText("");
-        reload();
-      } catch (error) {
-        log.error("importing prompt failed", error);
-        setImportError(promptErrorText(t, error));
-      }
-      setImportBusy(false);
-    })();
-  };
-
-  // The native-picker variant: Rust owns the dialog and the read; a null id
-  // just means the picker was cancelled — no error, the dialog stays open.
-  const importFromFile = (): void => {
-    setImportError(undefined);
-    setImportBusy(true);
-    void (async () => {
-      try {
-        const id = await importPromptFromFile();
+        const id = await run();
         if (id !== null) {
           setImportOpen(false);
           setImportText("");
           reload();
         }
       } catch (error) {
-        log.error("importing prompt from a file failed", error);
+        log.error(`${what} failed`, error);
         setImportError(promptErrorText(t, error));
       }
       setImportBusy(false);
@@ -427,12 +557,7 @@ export function PromptsSettings(): React.JSX.Element {
     });
     const assigned = id === "" ? undefined : id;
     void (async () => {
-      try {
-        await setKindPrompt(kind, assigned);
-      } catch (error) {
-        log.error("updating rules failed", error);
-        setRulesError(t.prompts.failed(errorMessage(error).slice(0, 200)));
-      }
+      setRulesError(await failure(t, "updating rules", () => setKindPrompt(kind, assigned)));
       reload();
     })();
   };
@@ -448,12 +573,7 @@ export function PromptsSettings(): React.JSX.Element {
     setRulesError(undefined);
     setRules((prev) => ({ ...prev, overrides: next })); // optimistic
     void (async () => {
-      try {
-        await setOverrides(next);
-      } catch (error) {
-        log.error("saving override rules failed", error);
-        setRulesError(t.prompts.failed(errorMessage(error).slice(0, 200)));
-      }
+      setRulesError(await failure(t, "saving override rules", () => setOverrides(next)));
       reload();
     })();
   };
@@ -539,6 +659,9 @@ export function PromptsSettings(): React.JSX.Element {
     commitOverrides(next);
   };
 
+  const promptById = new Map(prompts.map((prompt) => [prompt.id, prompt]));
+  const byFolder = promptsByFolder(prompts);
+
   const kindLabels: Record<RoutableKind, string> = {
     text: t.rules.kindText,
     image: t.rules.kindImage,
@@ -549,7 +672,6 @@ export function PromptsSettings(): React.JSX.Element {
   const routeRow = (key: RoutableKind): React.JSX.Element => {
     const label = kindLabels[key];
     const assigned = rules.by_kind[key] ?? "";
-    const known = assigned === "" || prompts.some((prompt) => prompt.id === assigned);
     return (
       <label key={key} className="flex items-center justify-between gap-4">
         <span className="text-sm">{label}</span>
@@ -561,15 +683,7 @@ export function PromptsSettings(): React.JSX.Element {
           }}
         >
           <option value="">{t.rules.none}</option>
-          {/* An assignment pointing at a deleted prompt stays listed by its
-            raw id, so the state is visible instead of silently showing the
-            empty option. */}
-          {known ? undefined : <option value={assigned}>{assigned}</option>}
-          {prompts.map((prompt) => (
-            <option key={prompt.id} value={prompt.id}>
-              {promptLabel(prompt.id, prompt.label)}
-            </option>
-          ))}
+          <PromptOptions prompts={prompts} value={assigned} />
         </Select>
       </label>
     );
@@ -608,6 +722,91 @@ export function PromptsSettings(): React.JSX.Element {
       chips.push({ value: `≤ ${when.max_chars}` });
     }
     return chips;
+  };
+
+  // One prompt of a list: its name, and what can be done with it here.
+  const promptRow = (prompt: PromptInfo): React.JSX.Element => (
+    <li key={prompt.id} className="flex items-center gap-2 px-3 py-2">
+      <span className="min-w-0 truncate text-sm">{promptLabel(prompt.id, prompt.label)}</span>
+      <span className="ms-auto flex shrink-0 items-center gap-0.5 text-muted-foreground">
+        <IconAction
+          label={t.prompts.export}
+          onClick={() => {
+            exportFile(prompt.id);
+          }}
+        >
+          {exportedId === prompt.id ? (
+            <Check className="size-3.5" />
+          ) : (
+            <Download className="size-3.5" />
+          )}
+        </IconAction>
+        {/* What is not the user's to change is still worth reading: the
+            built-ins double as examples, and a shared prompt is somebody's
+            work to look into. */}
+        {prompt.origin === "custom" ? (
+          <>
+            <IconAction
+              label={t.prompts.edit}
+              onClick={() => {
+                edit(prompt);
+              }}
+            >
+              <Pencil className="size-3.5" />
+            </IconAction>
+            <IconAction
+              label={t.prompts.remove}
+              onClick={() => {
+                setDeleting(prompt);
+              }}
+            >
+              <Trash2 className="size-3.5" />
+            </IconAction>
+          </>
+        ) : (
+          <IconAction
+            label={t.prompts.view}
+            onClick={() => {
+              edit(prompt);
+            }}
+          >
+            <Eye className="size-3.5" />
+          </IconAction>
+        )}
+      </span>
+    </li>
+  );
+
+  // A rule as one line: its conditions as chips, and the prompt it runs — by
+  // its label, or by its raw id when it is not there. A shared prompt comes
+  // with its folder's name (two folders may each hold a "Summary"), except in
+  // the list of `within`, that very folder's rules, where it goes without
+  // saying.
+  const ruleSummary = (entry: RulesOverride, within?: string): React.JSX.Element => {
+    const target = promptById.get(entry.prompt);
+    const from = target?.folder === within ? undefined : target?.folder;
+    return (
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
+        {ruleChips(entry.when).map((chip) => (
+          <span
+            key={`${chip.label ?? ""}:${chip.value}`}
+            className="rounded-md border bg-muted/40 px-1.5 py-0.5"
+          >
+            {chip.label ? (
+              <span className="text-muted-foreground/70">{chip.label} </span>
+            ) : undefined}
+            {chip.value}
+          </span>
+        ))}
+        <span className="text-muted-foreground/60">→</span>
+        <span className="truncate font-medium">
+          {promptLabel(entry.prompt, target?.label ?? entry.prompt)}
+        </span>
+        {typeof from === "string" ? (
+          <span className="truncate text-muted-foreground">{from}</span>
+        ) : undefined}
+      </span>
+    );
   };
 
   return (
@@ -661,13 +860,20 @@ export function PromptsSettings(): React.JSX.Element {
               size="sm"
               disabled={importBusy || importText.trim() === ""}
               onClick={() => {
-                importFrom(() => Promise.resolve(importText));
+                importWith("importing prompt", () => importPrompt(importText));
               }}
             >
               {importBusy ? <LoaderCircle className="size-3.5 animate-spin" /> : undefined}
               {t.prompts.import}
             </Button>
-            <Button size="sm" variant="outline" disabled={importBusy} onClick={importFromFile}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={importBusy}
+              onClick={() => {
+                importWith("importing prompt from a file", importPromptFromFile);
+              }}
+            >
               {t.prompts.importFromFile}
             </Button>
             <Button size="sm" variant="ghost" disabled={importBusy} onClick={closeImport}>
@@ -678,70 +884,102 @@ export function PromptsSettings(): React.JSX.Element {
         </FormDialog>
 
         <ul className="flex flex-col divide-y rounded-lg border">
-          {prompts.map((prompt) => (
-            <li key={prompt.id} className="flex items-center gap-2 px-3 py-2">
-              <span className="min-w-0 truncate text-sm">
-                {promptLabel(prompt.id, prompt.label)}
-              </span>
-              <span className="ms-auto flex shrink-0 items-center gap-0.5 text-muted-foreground">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t.prompts.export}
-                  title={t.prompts.export}
-                  onClick={() => {
-                    exportFile(prompt.id);
-                  }}
-                >
-                  {exportedId === prompt.id ? (
-                    <Check className="size-3.5" />
-                  ) : (
-                    <Download className="size-3.5" />
-                  )}
-                </Button>
-                {/* Built-ins are immutable but readable — they double as examples. */}
-                {prompt.origin === "builtin" ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t.prompts.view}
-                    title={t.prompts.view}
+          {byFolder.plain.map((prompt) => promptRow(prompt))}
+        </ul>
+
+        {/* The folders the user added, under their own prompts: what each
+            brings, to read — its files are its owner's to change. Their order
+            is the user's to arrange: it is the order their rules are looked
+            at, so the arrows show once there are two. */}
+        <div className="mbs-1 flex items-center justify-between gap-4 border-bs pbs-4">
+          <div>
+            <h3 className="text-sm font-medium">{t.prompts.foldersTitle}</h3>
+            <p className="mbs-1 text-xs text-muted-foreground">
+              {t.prompts.foldersHint}{" "}
+              <TextLink
+                onClick={() => {
+                  listAction("opening the user's prompt folder", () => openPromptFolder());
+                }}
+              >
+                {t.prompts.openOwnFolder}
+                <FolderOpen className="size-3" />
+              </TextLink>
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => {
+              // Rust owns the picker; cancelling it is no failure.
+              listAction("adding a prompt folder", addPromptFolder);
+            }}
+          >
+            <FolderPlus className="size-3.5" />
+            {t.prompts.addFolder}
+          </Button>
+        </div>
+        {folders.map((folder, index) => {
+          const shared = byFolder.shared.get(folder.name) ?? [];
+          return (
+            <div key={folder.name} className="rounded-lg border">
+              <div className="flex items-center gap-2 border-be bg-muted/30 px-3 py-2">
+                {folders.length > 1 ? (
+                  <MoveArrows
+                    first={index === 0}
+                    last={index === folders.length - 1}
+                    onMove={(delta) => {
+                      listAction("moving a prompt folder", () =>
+                        movePromptFolder(folder.name, delta < 0),
+                      );
+                    }}
+                  />
+                ) : undefined}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">{folder.name}</span>
+                  {/* A path reads left to right in every language. */}
+                  <span
+                    dir="ltr"
+                    title={folder.path}
+                    className="truncate text-start text-[11px] text-muted-foreground"
+                  >
+                    {folder.path}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
+                  <IconAction
+                    label={t.prompts.openFolder}
+                    disabled={!folder.available}
                     onClick={() => {
-                      edit(prompt);
+                      listAction("opening a prompt folder", () => openPromptFolder(folder.name));
                     }}
                   >
-                    <Eye className="size-3.5" />
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t.prompts.edit}
-                      title={t.prompts.edit}
-                      onClick={() => {
-                        edit(prompt);
-                      }}
-                    >
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t.prompts.remove}
-                      title={t.prompts.remove}
-                      onClick={() => {
-                        setDeleting(prompt);
-                      }}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+                    <FolderOpen className="size-3.5" />
+                  </IconAction>
+                  {/* No question asked first: the folder itself stays as it
+                      is, and adding it again brings everything back. */}
+                  <IconAction
+                    label={t.prompts.removeFolder}
+                    onClick={() => {
+                      listAction("removing a prompt folder", () => removePromptFolder(folder.name));
+                    }}
+                  >
+                    <X className="size-3.5" />
+                  </IconAction>
+                </span>
+              </div>
+              {shared.length > 0 ? (
+                <ul className="flex flex-col divide-y">
+                  {shared.map((prompt) => promptRow(prompt))}
+                </ul>
+              ) : (
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                  {folder.available ? t.prompts.folderEmpty : t.prompts.folderMissing}
+                </p>
+              )}
+            </div>
+          );
+        })}
 
         {/* Read-only prompts get a viewer, not a disabled editor — nothing on
           this surface should look like it accepts input. Its title is the
@@ -772,14 +1010,13 @@ export function PromptsSettings(): React.JSX.Element {
                 <p className="text-sm">{draft.role}</p>
               </div>
             ) : undefined}
-            <button
-              type="button"
-              className="inline-flex items-center gap-0.5 self-start text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            <TextLink
+              className="self-start text-[11px] text-muted-foreground"
               onClick={openTemplateDocs}
             >
               {t.prompts.templateDocs}
               <ExternalLink className="size-3" />
-            </button>
+            </TextLink>
             <div>
               <Button size="sm" variant="ghost" onClick={closeViewer}>
                 {t.popup.close}
@@ -853,14 +1090,13 @@ export function PromptsSettings(): React.JSX.Element {
                   <span className="text-[11px] text-muted-foreground/80">
                     {t.prompts.templateHint}
                   </span>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-0.5 self-start text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  <TextLink
+                    className="self-start text-[11px] text-muted-foreground"
                     onClick={openTemplateDocs}
                   >
                     {t.prompts.templateDocs}
                     <ExternalLink className="size-3" />
-                  </button>
+                  </TextLink>
                 </label>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-muted-foreground">
@@ -907,14 +1143,10 @@ export function PromptsSettings(): React.JSX.Element {
             <h3 className="text-sm font-medium">{t.rules.overridesTitle}</h3>
             <p className="mbs-1 text-xs text-muted-foreground">
               {t.rules.overridesHint}{" "}
-              <button
-                type="button"
-                className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground"
-                onClick={openRulesDocs}
-              >
+              <TextLink onClick={openRulesDocs}>
                 {t.rules.overridesDocs}
                 <ExternalLink className="size-3" />
-              </button>
+              </TextLink>
             </p>
           </div>
           <Button
@@ -938,80 +1170,55 @@ export function PromptsSettings(): React.JSX.Element {
               // rule has — the index key is correct here, not a fallback.
               // eslint-disable-next-line react/no-array-index-key
               <li key={index} className="flex items-center gap-2 px-3 py-2">
-                <span className="flex shrink-0 flex-col">
-                  <button
-                    type="button"
-                    aria-label={t.rules.moveUp}
-                    title={t.rules.moveUp}
-                    disabled={index === 0}
-                    className="text-muted-foreground/50 hover:text-foreground disabled:opacity-25"
-                    onClick={() => {
-                      moveOverride(index, -1);
-                    }}
-                  >
-                    <ChevronUp className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t.rules.moveDown}
-                    title={t.rules.moveDown}
-                    disabled={index === rules.overrides.length - 1}
-                    className="text-muted-foreground/50 hover:text-foreground disabled:opacity-25"
-                    onClick={() => {
-                      moveOverride(index, 1);
-                    }}
-                  >
-                    <ChevronDown className="size-3.5" />
-                  </button>
-                </span>
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
-                  {ruleChips(entry.when).map((chip) => (
-                    <span
-                      key={`${chip.label ?? ""}:${chip.value}`}
-                      className="rounded-md border bg-muted/40 px-1.5 py-0.5"
-                    >
-                      {chip.label ? (
-                        <span className="text-muted-foreground/70">{chip.label} </span>
-                      ) : undefined}
-                      {chip.value}
-                    </span>
-                  ))}
-                  <span className="text-muted-foreground/60">→</span>
-                  <span className="truncate font-medium">
-                    {promptLabel(
-                      entry.prompt,
-                      prompts.find((prompt) => prompt.id === entry.prompt)?.label ?? entry.prompt,
-                    )}
-                  </span>
-                </span>
+                <MoveArrows
+                  first={index === 0}
+                  last={index === rules.overrides.length - 1}
+                  onMove={(delta) => {
+                    moveOverride(index, delta);
+                  }}
+                />
+                {ruleSummary(entry)}
                 <span className="ms-auto flex shrink-0 items-center gap-0.5 text-muted-foreground">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t.prompts.edit}
-                    title={t.prompts.edit}
+                  <IconAction
+                    label={t.prompts.edit}
                     onClick={() => {
                       editOverride(index);
                     }}
                   >
                     <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t.prompts.remove}
-                    title={t.prompts.remove}
+                  </IconAction>
+                  <IconAction
+                    label={t.prompts.remove}
                     onClick={() => {
                       commitOverrides(rules.overrides.filter((_, i) => i !== index));
                     }}
                   >
                     <Trash2 className="size-3.5" />
-                  </Button>
+                  </IconAction>
                 </span>
               </li>
             ))}
           </ul>
         ) : undefined}
+
+        {/* The rules the added folders bring, to read: they are looked at
+            after the user's own, folder by folder, and changed where they
+            live — in the folder, by its owner. */}
+        {rules.shared.map((group) => (
+          <div key={group.folder} className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">{t.rules.sharedTitle(group.folder)}</p>
+            <ul className="flex flex-col divide-y rounded-lg border">
+              {group.overrides.map((entry, index) => (
+                // As in the user's list: order is priority, so position is
+                // the only stable identity a rule has.
+                // eslint-disable-next-line react/no-array-index-key
+                <li key={index} className="flex items-center gap-2 px-3 py-2">
+                  {ruleSummary(entry, group.folder)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
 
         {rule ? (
           <FormDialog
@@ -1046,74 +1253,49 @@ export function PromptsSettings(): React.JSX.Element {
                   ))}
                 </Select>
               </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.rules.fieldApp}
-                </span>
-                <input
-                  className={FIELD}
-                  placeholder="Slack"
-                  value={rule.appName}
-                  onChange={(event) => {
-                    setRule({ ...rule, appName: event.target.value });
-                  }}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.rules.fieldTitle}
-                </span>
-                <input
-                  className={FIELD}
-                  placeholder="*Pull Request*"
-                  value={rule.windowTitle}
-                  onChange={(event) => {
-                    setRule({ ...rule, windowTitle: event.target.value });
-                  }}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.rules.fieldUrl}
-                </span>
-                <input
-                  className={FIELD}
-                  placeholder="*github.com*"
-                  value={rule.url}
-                  onChange={(event) => {
-                    setRule({ ...rule, url: event.target.value });
-                  }}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.rules.fieldExec}
-                </span>
-                <input
-                  className={FIELD}
-                  placeholder="chrome.exe"
-                  value={rule.execName}
-                  onChange={(event) => {
-                    setRule({ ...rule, execName: event.target.value });
-                  }}
-                />
-              </label>
+              <PatternField
+                label={t.rules.fieldApp}
+                placeholder="Slack"
+                value={rule.appName}
+                onChange={(appName) => {
+                  setRule({ ...rule, appName });
+                }}
+              />
+              <PatternField
+                label={t.rules.fieldTitle}
+                placeholder="*Pull Request*"
+                value={rule.windowTitle}
+                onChange={(windowTitle) => {
+                  setRule({ ...rule, windowTitle });
+                }}
+              />
+              <PatternField
+                label={t.rules.fieldUrl}
+                placeholder="*github.com*"
+                value={rule.url}
+                onChange={(url) => {
+                  setRule({ ...rule, url });
+                }}
+              />
+              <PatternField
+                label={t.rules.fieldExec}
+                placeholder="chrome.exe"
+                value={rule.execName}
+                onChange={(execName) => {
+                  setRule({ ...rule, execName });
+                }}
+              />
               {/* File-copy rules: every copied file's name must match, so a
                   PDF prompt never fires on a mixed selection. Matching is
                   case-insensitive — `*.pdf` catches `Scan.PDF`. */}
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.rules.fieldFile}
-                </span>
-                <input
-                  className={FIELD}
-                  placeholder="*.pdf"
-                  value={rule.fileName}
-                  onChange={(event) => {
-                    setRule({ ...rule, fileName: event.target.value });
-                  }}
-                />
-              </label>
+              <PatternField
+                label={t.rules.fieldFile}
+                placeholder="*.pdf"
+                value={rule.fileName}
+                onChange={(fileName) => {
+                  setRule({ ...rule, fileName });
+                }}
+              />
               {/* Text inputs, not type="number" (its spinner renders as a
                   squashed artifact in the webview) — non-digits are stripped
                   as you type, so the field can never hold an invalid value. */}
@@ -1156,11 +1338,7 @@ export function PromptsSettings(): React.JSX.Element {
                   }}
                 >
                   <option value="">—</option>
-                  {prompts.map((prompt) => (
-                    <option key={prompt.id} value={prompt.id}>
-                      {promptLabel(prompt.id, prompt.label)}
-                    </option>
-                  ))}
+                  <PromptOptions prompts={prompts} value={rule.prompt} />
                 </Select>
               </label>
             </div>
@@ -1189,7 +1367,7 @@ export function PromptsSettings(): React.JSX.Element {
           cancelLabel={t.common.cancel}
           destructive
           onConfirm={() => {
-            remove(deleting);
+            listAction("deleting prompt", () => deletePrompt(deleting.id));
             setDeleting(undefined);
           }}
           onCancel={() => {

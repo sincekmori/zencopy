@@ -185,15 +185,19 @@ export const tr: Messages = {
     importNotAPrompt:
       "Bu bir istem değil: `---` YAML frontmatter ve ardından istem gövdesi bekleniyor.",
     importNoLabel: "İstemin label alanı yok.",
-    importInvalidId: (id) => `Geçersiz istem id'si: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' yerleşik bir istemin id'si — dosyadaki id'yi değiştirip yeniden dene.`,
-    importReservedId: (id) =>
-      `'${id}', 'zencopy-' ile başlıyor — bu id öneki önceden yüklü istemlere ayrılmıştır.`,
-    importIdExists: (id) =>
-      `'${id}' id'sine sahip bir istem zaten var — önce onu sil ya da dosyadaki id'yi değiştir.`,
     importTooLarge: "Dosya bir istem olamayacak kadar büyük.",
     labelExists: (label) => `'${label}' adında bir istem zaten var — başka bir ad seç.`,
+    foldersTitle: "Klasörler",
+    foldersHint:
+      "İçindeki istemleri ve kuralları kullanmak için bir klasör ekle. Paylaşılan bir klasörde sahibinin yaptığı değişiklikler de sana ulaşır.",
+    addFolder: "Klasör ekle",
+    openOwnFolder: "Kendi klasörünü aç",
+    openFolder: "Klasörü aç",
+    removeFolder: "Listeden çıkar",
+    folderMissing: "Bu klasör şu anda bulunamıyor.",
+    folderEmpty: "Bu klasörde istem yok.",
+    folderExists: (name) => `Bu klasör zaten "${name}" adıyla eklenmiş.`,
+    folderOwn: "Bu senin kendi istem klasörün; zaten kullanılıyor.",
   },
   rules: {
     title: "Kurallar",
@@ -223,6 +227,7 @@ export const tr: Messages = {
     needsValidBounds: "En az karakter, en çok karakteri aşamaz.",
     moveUp: "Yukarı taşı",
     moveDown: "Aşağı taşı",
+    sharedTitle: (folder) => `"${folder}" klasörünün kuralları (seninkilerden sonra bakılır)`,
   },
   ai: {
     title: "AI",

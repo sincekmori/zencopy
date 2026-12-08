@@ -175,15 +175,19 @@ export const en: Messages = {
     failed: (reason) => `Failed: ${reason}`,
     importNotAPrompt: "Not a prompt: expected `---` YAML frontmatter, then the prompt body.",
     importNoLabel: "The prompt has no label.",
-    importInvalidId: (id) => `Invalid prompt id: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' is a built-in prompt's id — change the id in the file and retry.`,
-    importReservedId: (id) =>
-      `'${id}' starts with 'zencopy-' — that id prefix is reserved for the pre-installed prompts.`,
-    importIdExists: (id) =>
-      `A prompt with the id '${id}' already exists — delete it first, or change the id in the file.`,
     importTooLarge: "The file is too large to be a prompt.",
     labelExists: (label) => `A prompt named '${label}' already exists — pick a different name.`,
+    foldersTitle: "Folders",
+    foldersHint:
+      "Add a folder to use the prompts and rules in it. With a shared folder, its owner's changes reach you too.",
+    addFolder: "Add folder",
+    openOwnFolder: "Open your own folder",
+    openFolder: "Open folder",
+    removeFolder: "Remove from the list",
+    folderMissing: "This folder can't be found right now.",
+    folderEmpty: "No prompts in this folder.",
+    folderExists: (name) => `This folder is already added as "${name}".`,
+    folderOwn: "This is your own prompt folder — it is in use already.",
   },
   rules: {
     title: "Rules",
@@ -212,6 +216,7 @@ export const en: Messages = {
     needsValidBounds: "Min characters must not exceed max characters.",
     moveUp: "Move up",
     moveDown: "Move down",
+    sharedTitle: (folder) => `Rules from "${folder}" (checked after yours)`,
   },
   ai: {
     title: "AI",

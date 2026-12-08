@@ -65,7 +65,7 @@ pub(crate) struct CapturePayload {
     pub(crate) prompt: String,
     /// Template variables (from the capture + now) for the frontend to render with.
     pub(crate) vars: std::collections::HashMap<&'static str, String>,
-    /// Whether an prompt applies to this capture and is ready to run.
+    /// Whether a prompt applies to this capture and is ready to run.
     pub(crate) runnable: bool,
 }
 
@@ -227,7 +227,7 @@ pub(crate) fn source_preview(event: &copycopy::CaptureEvent) -> Option<SourcePre
 }
 
 /// With no routed prompt the prompt fields stay empty but the template vars
-/// are still collected, so an prompt picked manually from the popup's
+/// are still collected, so a prompt picked manually from the popup's
 /// switcher can run on this capture.
 pub(crate) fn build_capture_payload(
     event: &copycopy::CaptureEvent,

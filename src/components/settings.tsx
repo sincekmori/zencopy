@@ -405,7 +405,7 @@ export function Settings(): React.JSX.Element {
         <TriggerNotice />
 
         {/* Tabs keep the window calm as sections grow. Panels hide instead of
-            unmounting, so unsaved edits (the AI JSON, an prompt draft) survive
+            unmounting, so unsaved edits (the AI JSON, a prompt draft) survive
             a tab switch. */}
         <nav className="flex justify-center">
           <SegmentedControl value={tab} options={tabs} onChange={setTab} />

@@ -180,13 +180,19 @@ export const ar: Messages = {
     failed: (reason) => `فشل: ${reason}`,
     importNotAPrompt: "هذا ليس موجّهًا: يُتوقع frontmatter YAML بين `---`، يليه نص الموجّه.",
     importNoLabel: "لا يحتوي الموجّه على label.",
-    importInvalidId: (id) => `قيمة id غير صالحة للموجّه: '${id}'.`,
-    importBuiltinId: (id) => `'${id}' هو id لموجّه مضمّن — غيّر الـ id في الملف ثم أعد المحاولة.`,
-    importReservedId: (id) =>
-      `'${id}' يبدأ بـ '${isolate("zencopy-")}' — بادئة الـ id هذه محجوزة للموجّهات المثبتة مسبقًا.`,
-    importIdExists: (id) => `يوجد بالفعل موجّه بالـ id '${id}' — احذفه أولًا أو غيّر الـ id في الملف.`,
     importTooLarge: "الملف أكبر من أن يكون موجّهًا.",
     labelExists: (label) => `يوجد بالفعل موجّه باسم '${label}' — اختر اسمًا آخر.`,
+    foldersTitle: "المجلدات",
+    foldersHint:
+      "أضِف مجلدًا لاستخدام الموجّهات والقواعد الموجودة فيه. وإن كان مجلدًا مشتركًا فستصلك تغييرات مالكه أيضًا.",
+    addFolder: "إضافة مجلد",
+    openOwnFolder: "فتح مجلدك",
+    openFolder: "فتح المجلد",
+    removeFolder: "إزالة من القائمة",
+    folderMissing: "تعذّر العثور على هذا المجلد الآن.",
+    folderEmpty: "لا توجد موجّهات في هذا المجلد.",
+    folderExists: (name) => `هذا المجلد مضاف بالفعل باسم «${name}».`,
+    folderOwn: "هذا مجلد موجّهاتك نفسه، وهو مستخدم بالفعل.",
   },
   rules: {
     title: "القواعد",
@@ -215,6 +221,7 @@ export const ar: Messages = {
     needsValidBounds: "لا يجوز أن يتجاوز الحد الأدنى للأحرف الحد الأقصى.",
     moveUp: "تحريك لأعلى",
     moveDown: "تحريك لأسفل",
+    sharedTitle: (folder) => `قواعد «${folder}» (تُفحص بعد قواعدك)`,
   },
   ai: {
     title: "الذكاء الاصطناعي",

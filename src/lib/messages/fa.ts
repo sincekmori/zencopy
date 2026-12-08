@@ -184,15 +184,19 @@ export const fa: Messages = {
     importNotAPrompt:
       "این یک پرامپت نیست: frontmatter YAML با `---` و سپس متن پرامپت انتظار می‌رود.",
     importNoLabel: "این پرامپت label ندارد.",
-    importInvalidId: (id) => `id پرامپت نامعتبر است: '${id}'`,
-    importBuiltinId: (id) =>
-      `'${id}' id یک پرامپت داخلی است — id را در فایل تغییر دهید و دوباره تلاش کنید.`,
-    importReservedId: (id) =>
-      `'${id}' با '${isolate("zencopy-")}' شروع می‌شود — این پیشوند id مخصوص پرامپت‌های ازپیش‌نصب‌شده است.`,
-    importIdExists: (id) =>
-      `پرامپتی با id '${id}' از قبل وجود دارد — ابتدا آن را حذف کنید یا id را در فایل تغییر دهید.`,
     importTooLarge: "فایل بزرگ‌تر از آن است که یک پرامپت باشد.",
     labelExists: (label) => `پرامپتی با نام '${label}' از قبل وجود دارد — نام دیگری انتخاب کنید.`,
+    foldersTitle: "پوشه‌ها",
+    foldersHint:
+      "برای استفاده از پرامپت‌ها و قوانین یک پوشه، آن را اضافه کنید. اگر پوشه اشتراکی باشد، تغییرات صاحب آن هم به شما می‌رسد.",
+    addFolder: "افزودن پوشه",
+    openOwnFolder: "باز کردن پوشهٔ خودتان",
+    openFolder: "باز کردن پوشه",
+    removeFolder: "حذف از فهرست",
+    folderMissing: "این پوشه در حال حاضر پیدا نمی‌شود.",
+    folderEmpty: "در این پوشه پرامپتی نیست.",
+    folderExists: (name) => `این پوشه قبلاً با نام «${name}» اضافه شده است.`,
+    folderOwn: "این پوشهٔ پرامپت‌های خود شماست و از قبل استفاده می‌شود.",
   },
   rules: {
     title: "قوانین",
@@ -222,6 +226,7 @@ export const fa: Messages = {
     needsValidBounds: "حداقل نویسه نمی‌تواند از حداکثر بیشتر باشد.",
     moveUp: "انتقال به بالا",
     moveDown: "انتقال به پایین",
+    sharedTitle: (folder) => `قوانین «${folder}» (پس از قوانین شما بررسی می‌شود)`,
   },
   ai: {
     title: "هوش مصنوعی",

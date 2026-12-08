@@ -189,15 +189,19 @@ export const fr: Messages = {
     importNotAPrompt:
       "Ce n'est pas un prompt : frontmatter YAML `---` attendu, suivi du corps du prompt.",
     importNoLabel: "Le prompt n'a pas de label.",
-    importInvalidId: (id) => `Id de prompt non valide : '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' est l'id d'un prompt intégré — modifiez l'id dans le fichier et réessayez.`,
-    importReservedId: (id) =>
-      `'${id}' commence par 'zencopy-' — ce préfixe d'id est réservé aux prompts préinstallés.`,
-    importIdExists: (id) =>
-      `Un prompt avec l'id '${id}' existe déjà — supprimez-le d'abord, ou modifiez l'id dans le fichier.`,
     importTooLarge: "Le fichier est trop volumineux pour être un prompt.",
     labelExists: (label) => `Un prompt nommé '${label}' existe déjà — choisissez un autre nom.`,
+    foldersTitle: "Dossiers",
+    foldersHint:
+      "Ajoutez un dossier pour utiliser les prompts et les règles qu'il contient. Avec un dossier partagé, les modifications de son propriétaire vous parviennent aussi.",
+    addFolder: "Ajouter un dossier",
+    openOwnFolder: "Ouvrir votre dossier",
+    openFolder: "Ouvrir le dossier",
+    removeFolder: "Retirer de la liste",
+    folderMissing: "Ce dossier est introuvable pour le moment.",
+    folderEmpty: "Aucun prompt dans ce dossier.",
+    folderExists: (name) => `Ce dossier est déjà ajouté sous le nom « ${name} ».`,
+    folderOwn: "C'est votre propre dossier de prompts ; il est déjà utilisé.",
   },
   rules: {
     title: "Règles",
@@ -228,6 +232,7 @@ export const fr: Messages = {
     needsValidBounds: "Le minimum de caractères ne peut pas dépasser le maximum.",
     moveUp: "Monter",
     moveDown: "Descendre",
+    sharedTitle: (folder) => `Règles de « ${folder} » (vérifiées après les vôtres)`,
   },
   ai: {
     title: "IA",

@@ -182,15 +182,19 @@ export const id: Messages = {
     failed: (reason) => `Gagal: ${reason}`,
     importNotAPrompt: "Bukan prompt: diharapkan frontmatter YAML `---` diikuti isi prompt.",
     importNoLabel: "Prompt ini tidak punya label.",
-    importInvalidId: (promptId) => `Id prompt tidak valid: '${promptId}'.`,
-    importBuiltinId: (promptId) =>
-      `'${promptId}' adalah id prompt bawaan — ubah id di dalam berkas lalu coba lagi.`,
-    importReservedId: (promptId) =>
-      `'${promptId}' diawali 'zencopy-' — prefiks id ini dikhususkan untuk prompt prainstal.`,
-    importIdExists: (promptId) =>
-      `Prompt dengan id '${promptId}' sudah ada — hapus dulu, atau ubah id di dalam berkas.`,
     importTooLarge: "Berkas terlalu besar untuk menjadi prompt.",
     labelExists: (promptLabel) => `Prompt bernama '${promptLabel}' sudah ada — pilih nama lain.`,
+    foldersTitle: "Folder",
+    foldersHint:
+      "Tambahkan folder untuk memakai prompt dan aturan di dalamnya. Pada folder bersama, perubahan dari pemiliknya juga sampai kepadamu.",
+    addFolder: "Tambah folder",
+    openOwnFolder: "Buka foldermu sendiri",
+    openFolder: "Buka folder",
+    removeFolder: "Hapus dari daftar",
+    folderMissing: "Folder ini sedang tidak dapat ditemukan.",
+    folderEmpty: "Tidak ada prompt di folder ini.",
+    folderExists: (name) => `Folder ini sudah ditambahkan sebagai "${name}".`,
+    folderOwn: "Ini folder prompt milikmu sendiri; folder ini sudah dipakai.",
   },
   rules: {
     title: "Aturan",
@@ -220,6 +224,7 @@ export const id: Messages = {
     needsValidBounds: "Karakter minimum tidak boleh melebihi maksimum.",
     moveUp: "Naikkan",
     moveDown: "Turunkan",
+    sharedTitle: (folder) => `Aturan dari "${folder}" (diperiksa setelah aturanmu)`,
   },
   ai: {
     title: "AI",

@@ -184,15 +184,19 @@ export const ptBR: Messages = {
     importNotAPrompt:
       "Não é um prompt: espera-se frontmatter YAML `---` seguido do corpo do prompt.",
     importNoLabel: "O prompt não tem label.",
-    importInvalidId: (id) => `Id de prompt inválido: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' é o id de um prompt integrado — altere o id no arquivo e tente novamente.`,
-    importReservedId: (id) =>
-      `'${id}' começa com 'zencopy-' — esse prefixo de id é reservado aos prompts pré-instalados.`,
-    importIdExists: (id) =>
-      `Já existe um prompt com o id '${id}' — exclua-o primeiro ou altere o id no arquivo.`,
     importTooLarge: "O arquivo é grande demais para ser um prompt.",
     labelExists: (label) => `Já existe um prompt chamado '${label}' — escolha outro nome.`,
+    foldersTitle: "Pastas",
+    foldersHint:
+      "Adicione uma pasta para usar os prompts e as regras que ela contém. Com uma pasta compartilhada, as alterações do dono também chegam até você.",
+    addFolder: "Adicionar pasta",
+    openOwnFolder: "Abrir sua pasta",
+    openFolder: "Abrir pasta",
+    removeFolder: "Remover da lista",
+    folderMissing: "Esta pasta não foi encontrada no momento.",
+    folderEmpty: "Nenhum prompt nesta pasta.",
+    folderExists: (name) => `Esta pasta já foi adicionada como "${name}".`,
+    folderOwn: "Esta é a sua própria pasta de prompts; ela já está em uso.",
   },
   rules: {
     title: "Regras",
@@ -223,6 +227,7 @@ export const ptBR: Messages = {
     needsValidBounds: "O mínimo de caracteres não pode exceder o máximo.",
     moveUp: "Mover para cima",
     moveDown: "Mover para baixo",
+    sharedTitle: (folder) => `Regras de "${folder}" (verificadas depois das suas)`,
   },
   ai: {
     title: "IA",

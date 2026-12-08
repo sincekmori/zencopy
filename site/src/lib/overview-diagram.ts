@@ -128,27 +128,27 @@ const MIN_WIDTH = 640;
 /** The arrows' horizontal run between a box and the card. */
 const ARROW = 80;
 
-/** The five prompts in the guide's order: their ids in the app's messages
- *  and the files they are embedded from. */
+/** The five prompts in the guide's order, by their ids — which name their
+ *  labels in the app's messages and, as every prompt's does, their files. */
 const PROMPTS = [
-  ["zencopy-summarize", "summarize"],
-  ["zencopy-explain", "explain"],
-  ["zencopy-translate", "translate"],
-  ["zencopy-polish", "polish"],
-  ["zencopy-custom", "custom"],
+  "zencopy-summarize",
+  "zencopy-explain",
+  "zencopy-translate",
+  "zencopy-polish",
+  "zencopy-custom",
 ] as const;
 
 /** A prompt's name as the app shows it in a locale: the label of the
  *  locale's messages, else the prompt file's own (i18n.tsx does the same). */
-function promptName(messages: Messages, [id, file]: (typeof PROMPTS)[number]): string {
+function promptName(messages: Messages, id: (typeof PROMPTS)[number]): string {
   const own = messages.prompts.builtinLabels[id];
   if (own !== undefined) {
     return own;
   }
-  const source = PROMPT_FILES[`../../../src-tauri/prompts/${file}.md`];
+  const source = PROMPT_FILES[`../../../src-tauri/prompts/${id}.md`];
   const label = source === undefined ? undefined : /^label: (.+)$/mu.exec(source)?.[1];
   if (label === undefined) {
-    throw new Error(`src-tauri/prompts/${file}.md has no label line`);
+    throw new Error(`src-tauri/prompts/${id}.md has no label line`);
   }
   return label;
 }

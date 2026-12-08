@@ -6,11 +6,9 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button.tsx";
 import { ZenCopyMark } from "@/components/zencopy-mark.tsx";
 import { useLocale, useT } from "@/lib/i18n.tsx";
-import { createLogger } from "@/lib/log.ts";
+import { invokeChecked } from "@/lib/invoke.ts";
 import { siteUrl } from "@/lib/site.ts";
 import { useUpdateManager } from "@/lib/updater.ts";
-
-const log = createLogger("about");
 
 const AppInfoSchema = z.object({
   name: z.string(),
@@ -86,13 +84,9 @@ export function About(): React.JSX.Element {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const raw = await invoke<AppInfo>("app_info");
-      const parsed = AppInfoSchema.safeParse(raw);
-      if (!parsed.success) {
-        log.warn("app_info returned an unexpected shape; using it as-is", parsed.error);
-      }
+      const answered = await invokeChecked("app_info", AppInfoSchema);
       if (!cancelled) {
-        setInfo(parsed.success ? parsed.data : raw);
+        setInfo(answered);
       }
     })();
     return () => {

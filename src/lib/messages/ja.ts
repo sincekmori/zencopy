@@ -185,16 +185,20 @@ export const ja: Messages = {
     importNotAPrompt:
       "プロンプトではありません。`---` の YAML frontmatter と、その後にプロンプト本文が必要です。",
     importNoLabel: "プロンプトに label がありません。",
-    importInvalidId: (id) => `プロンプト id「${id}」は使用できません。`,
-    importBuiltinId: (id) =>
-      `「${id}」はビルトインプロンプトの id です。ファイル内の id を変更してからやり直してください。`,
-    importReservedId: (id) =>
-      `id「${id}」は「zencopy-」で始まっています。この接頭辞はプリインストールプロンプト専用です。`,
-    importIdExists: (id) =>
-      `id「${id}」のプロンプトは既に存在します。先に削除するか、ファイル内の id を変更してください。`,
     importTooLarge: "ファイルが大きすぎるため、プロンプトとして読み込めません。",
     labelExists: (label) =>
       `「${label}」という名前のプロンプトは既にあります。別の名前を付けてください。`,
+    foldersTitle: "フォルダ",
+    foldersHint:
+      "フォルダを追加すると、その中のプロンプトとルールが使えます。共有フォルダなら、持ち主の変更もそのまま届きます。",
+    addFolder: "フォルダを追加",
+    openOwnFolder: "自分のフォルダを開く",
+    openFolder: "フォルダを開く",
+    removeFolder: "一覧から外す",
+    folderMissing: "このフォルダは今、見つかりません。",
+    folderEmpty: "このフォルダにプロンプトはありません。",
+    folderExists: (name) => `このフォルダは「${name}」として追加済みです。`,
+    folderOwn: "これは自分のプロンプトのフォルダで、すでに使われています。",
   },
   rules: {
     title: "振り分け",
@@ -224,6 +228,7 @@ export const ja: Messages = {
     needsValidBounds: "最小文字数は最大文字数以下にしてください。",
     moveUp: "上へ",
     moveDown: "下へ",
+    sharedTitle: (folder) => `「${folder}」のルール（自分のルールの次に見ます）`,
   },
   ai: {
     title: "AI",

@@ -184,15 +184,19 @@ export const ru: Messages = {
     failed: (reason) => `Ошибка: ${reason}`,
     importNotAPrompt: "Это не промпт: ожидается YAML-frontmatter `---`, затем текст промпта.",
     importNoLabel: "У промпта нет поля label.",
-    importInvalidId: (id) => `Недопустимый id промпта: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' — id встроенного промпта. Измените id в файле и повторите попытку.`,
-    importReservedId: (id) =>
-      `'${id}' начинается с 'zencopy-' — этот префикс id зарезервирован за предустановленными промптами.`,
-    importIdExists: (id) =>
-      `Промпт с id '${id}' уже существует. Сначала удалите его или измените id в файле.`,
     importTooLarge: "Файл слишком большой для промпта.",
     labelExists: (label) => `Промпт с именем '${label}' уже существует. Выберите другое имя.`,
+    foldersTitle: "Папки",
+    foldersHint:
+      "Добавьте папку, чтобы использовать промпты и правила из неё. Если папка общая, до вас дойдут и изменения её владельца.",
+    addFolder: "Добавить папку",
+    openOwnFolder: "Открыть свою папку",
+    openFolder: "Открыть папку",
+    removeFolder: "Убрать из списка",
+    folderMissing: "Сейчас эту папку не удаётся найти.",
+    folderEmpty: "В этой папке нет промптов.",
+    folderExists: (name) => `Эта папка уже добавлена как «${name}».`,
+    folderOwn: "Это ваша собственная папка с промптами — она уже используется.",
   },
   rules: {
     title: "Правила",
@@ -222,6 +226,7 @@ export const ru: Messages = {
     needsValidBounds: "Минимум символов не может превышать максимум.",
     moveUp: "Вверх",
     moveDown: "Вниз",
+    sharedTitle: (folder) => `Правила из «${folder}» (проверяются после ваших)`,
   },
   ai: {
     title: "ИИ",

@@ -104,9 +104,15 @@ Settings split into two layers:
     Only `default` is required.
     Each pre-installed prompt also answers to a role named by its id (`zencopy-summarize`, `zencopy-explain`, …): map one and that prompt runs on its own model, leave it out and the prompt runs as `default`.
     API keys live inline in this local file (what the settings UI writes) and never leave your machine.
-  - `rules.json` — `kind → prompt`, plus higher-priority `overrides`.
-  - `prompts/*.md` — prompt definitions: YAML frontmatter (`id`, `label`, optional `role`, `instructions`) + a Liquid prompt body.
+  - `prompts/` — your prompt folder.
+    Every `.md` file in it that opens with frontmatter, in subfolders or not, is a prompt: YAML frontmatter (`label`, optional `role`, `instructions`) + a Liquid prompt body.
+    A prompt is known by where its file is — `mail/reply.md` is the prompt `mail/reply` — so no file states an id.
     Template variables like `{{ text }}` embed the capture's context — the full table lives in the [configuration docs](https://zencopy.app/en/configuration/#promptsmd).
+  - `prompts/rules.json` — `kind → prompt`, plus higher-priority `overrides`.
+
+A folder of the same shape can be shared: put prompts and a `rules.json` in a folder the others can reach too — one a file sync service shares, one on a network drive, a git checkout — and whoever adds it in Settings → Prompts → Add folder gets them, read-only, and follows your changes.
+The app reads the folder as it is on the disk and knows nothing of what keeps it current, so any service that shows the folder as an ordinary one will do.
+Its prompts appear under the folder's name (`Team/mail/reply`), its rules run after their own — with several folders, in the order of the list, which is theirs to arrange — and what runs when no rule matches stays theirs to choose.
 
 The Settings window covers the common setups (OpenAI / Google / Anthropic / any OpenAI-compatible endpoint such as Ollama); editing `ai-sdk-catalog.json` unlocks the rest — multiple providers, corporate gateways, per-role models.
 

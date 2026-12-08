@@ -9,7 +9,9 @@ mod attachments;
 mod capture;
 /// Config-dir paths, the AI catalog, full reset.
 mod config;
-/// Prompts: built-ins, user files, and their commands.
+/// Prompt folders: where prompts and rules are read from.
+mod folders;
+/// Prompts: built-ins, the folders' files, and their commands.
 mod prompts;
 /// Capture → prompt rules.
 mod rules;
@@ -24,12 +26,18 @@ mod windows;
 
 use crate::attachments::read_capture_files;
 use crate::capture::{build_capture_payload, source_preview};
-use crate::config::{STORE_FILE, config_base, read_catalog, reset_all_settings, write_catalog};
+use crate::config::{
+    STORE_FILE, config_base, read_catalog, reset_all_settings, store_value, write_catalog,
+};
+use crate::folders::{
+    add_prompt_folder, folders, list_prompt_folders, move_prompt_folder, open_prompt_folder,
+    remove_prompt_folder,
+};
 use crate::prompts::{
     delete_prompt, export_prompt_file, import_prompt, import_prompt_from_file, list_prompts_ui,
-    load_prompts, save_prompt,
+    read_prompts, save_prompt,
 };
-use crate::rules::{get_rules_ui, load_rules, resolve_prompt, set_kind_prompt, set_overrides};
+use crate::rules::{get_rules_ui, read_rules, resolve_prompt, set_kind_prompt, set_overrides};
 use crate::shell::{open_log_dir, open_url};
 use crate::stats::{
     export_usage_csv, open_catalog_file, open_stats_dir, read_usage_stats, record_usage,
@@ -62,6 +70,27 @@ impl<T, E: std::fmt::Display> OrLog for Result<T, E> {
         if let Err(error) = self {
             log::warn!("{context} failed: {error}");
         }
+    }
+}
+
+/// Warn about something that stays as it is until somebody mends it — a
+/// prompt file that does not parse, a rule naming a prompt that is not
+/// there — once, and not again for as long as the app runs. Prompts and
+/// rules are read anew at every copy, so each such thing would otherwise be
+/// said at every copy, and what a shared folder's owner has to mend the
+/// reader of the log cannot. Only the wording is remembered: a different
+/// problem, or the same one at another file, is a different line.
+pub(crate) fn warn_once(message: String) {
+    static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    // A poisoned lock only means a thread panicked while warning; the set is
+    // whole either way.
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !said.contains(&message) {
+        log::warn!("{message}");
+        said.insert(message);
     }
 }
 
@@ -300,6 +329,11 @@ pub fn run() {
             export_prompt_file,
             import_prompt,
             import_prompt_from_file,
+            list_prompt_folders,
+            add_prompt_folder,
+            remove_prompt_folder,
+            move_prompt_folder,
+            open_prompt_folder,
             open_settings,
             open_about,
             app_info,
@@ -355,7 +389,7 @@ pub fn run() {
             }
             match config_base(app.handle()) {
                 Some(dir) => log::info!(
-                    "config dir (ai-sdk-catalog.json, rules.json, prompts/): {}",
+                    "config dir (ai-sdk-catalog.json, prompts/ with rules.json): {}",
                     dir.display()
                 ),
                 None => log::warn!("config dir unavailable"),
@@ -439,8 +473,11 @@ pub fn run() {
                             log::info!("capture: blank content, ignored");
                             return;
                         };
-                        let prompts = load_prompts(&handle);
-                        let rules = load_rules(&handle);
+                        // Read now, and the folders found once for both: a
+                        // prompt or a rule edited since the last copy counts.
+                        let folders = folders(&handle);
+                        let prompts = read_prompts(&folders);
+                        let rules = read_rules(&folders);
                         let prompt = resolve_prompt(&rules, &prompts, &event, source.kind());
                         let corner = current_corner(&handle);
                         let payload = build_capture_payload(&event, source, prompt);
@@ -494,18 +531,10 @@ pub fn run() {
             // relaunch): the app lives in the tray, so a silent start would
             // look like nothing happened. Surface the settings window — it
             // renders the welcome flow until the frontend writes the flag.
+            if store_value(app.handle(), WELCOME_SEEN_KEY).and_then(|seen| seen.as_bool())
+                != Some(true)
             {
-                use tauri_plugin_store::StoreExt;
-                let welcomed = app
-                    .handle()
-                    .store(STORE_FILE)
-                    .ok()
-                    .and_then(|store| store.get(WELCOME_SEEN_KEY))
-                    .and_then(|value| value.as_bool())
-                    .unwrap_or(false);
-                if !welcomed {
-                    reveal_window(app.handle(), "settings");
-                }
+                reveal_window(app.handle(), "settings");
             }
 
             Ok(())
@@ -523,7 +552,11 @@ pub fn run() {
 mod ts_mirror_tests {
     use super::*;
     use crate::attachments::MAX_ATTACHMENT_BYTES;
-    use crate::prompts::{DEFAULT_PROMPTS, is_builtin_prompt};
+    use crate::prompts::DEFAULT_PROMPTS;
+
+    fn is_builtin_prompt(id: &str) -> bool {
+        DEFAULT_PROMPTS.iter().any(|(builtin, _)| *builtin == id)
+    }
 
     const SETTINGS_TS: &str = include_str!("../../src/lib/settings.ts");
     const CAPTURE_TS: &str = include_str!("../../src/lib/capture.ts");
@@ -749,7 +782,7 @@ mod ts_mirror_tests {
     #[test]
     fn default_rules_uses_builtin_ids() {
         let rules: serde_json::Value =
-            serde_json::from_str(include_str!("../rules.json")).expect("rules.json parses");
+            serde_json::from_str(include_str!("../prompts/rules.json")).expect("rules.json parses");
         let table = rules.as_object().expect("rules.json is an object");
         for kind in crate::rules::RULE_KINDS {
             assert!(

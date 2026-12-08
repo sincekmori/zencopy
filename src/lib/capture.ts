@@ -1,9 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
 import * as z from "zod";
+import { invokeChecked } from "@/lib/invoke.ts";
 import { ROUTABLE_KINDS } from "@/lib/prompts.ts";
-import { createLogger } from "@/lib/log.ts";
-
-const log = createLogger("capture");
 
 /** The captured content itself, for the popup to display ("what is acted on"). */
 const TextSourceSchema = z.object({ kind: z.literal("text"), text: z.string() });
@@ -41,7 +38,7 @@ export type Source = z.infer<typeof SourceSchema>;
  *    says which; none when no prompt matched).
  *  - `instructions` / `prompt`: the prompt's system prompt and body, as
  *    Liquid templates rendered on the frontend with `vars`.
- *  - `runnable`: whether an prompt applies and is ready to run. */
+ *  - `runnable`: whether a prompt applies and is ready to run. */
 export const CapturePayloadSchema = z.object({
   kind: z.enum(ROUTABLE_KINDS),
   source: SourceSchema,
@@ -68,6 +65,7 @@ const AttachmentSchema = z.object({
   data: z.string(),
 });
 export type Attachment = z.infer<typeof AttachmentSchema>;
+const AttachmentsSchema = z.array(AttachmentSchema);
 
 /** Total attachment budget per capture, mirrored by MAX_ATTACHMENT_BYTES in
  *  Rust — keeps an accidental C+C on a huge file from becoming a huge API
@@ -96,14 +94,10 @@ export async function buildAttachments(source: Source): Promise<Attachment[] | u
       return [{ name: "clipboard.png", media_type: "image/png", data: base64 }];
     }
     case "files": {
-      const raw = await invoke<Attachment[]>("read_capture_files", { paths: source.paths });
-      const parsed = z.array(AttachmentSchema).safeParse(raw);
-      if (!parsed.success) {
-        // Version skew between Rust and the webview — warn, send as-is.
-        log.warn("read_capture_files returned an unexpected shape; using it as-is", parsed.error);
-        return raw;
-      }
-      return parsed.data;
+      const read = await invokeChecked("read_capture_files", AttachmentsSchema, {
+        paths: source.paths,
+      });
+      return read;
     }
     default: {
       return undefined;

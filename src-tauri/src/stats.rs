@@ -191,9 +191,7 @@ pub(crate) fn open_catalog_file(app: tauri::AppHandle) {
             .or_log("reveal the catalog config");
     } else {
         let dir = path.parent().expect("catalog file has a parent");
-        app.opener()
-            .open_path(dir.to_string_lossy(), None::<&str>)
-            .or_log("open the config directory");
+        crate::shell::open_dir(&app, dir).or_log("open the config directory");
     }
 }
 
@@ -226,19 +224,15 @@ pub(crate) fn export_usage_csv(app: tauri::AppHandle, csv: String) -> Result<boo
 }
 
 /// Open the stats folder in the system file browser — the mirror of
-/// shell::open_log_dir. Created first, so the very first click works.
+/// shell::open_log_dir, and like it there from the very first click.
 #[tauri::command]
 pub(crate) fn open_stats_dir(app: tauri::AppHandle) {
-    use tauri_plugin_opener::OpenerExt;
     let Some(path) = stats_file(&app) else {
         log::warn!("stats: data dir unavailable");
         return;
     };
     let dir = path.parent().expect("stats file has a parent");
-    std::fs::create_dir_all(dir).or_log("create the stats directory");
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .or_log("open the stats directory");
+    crate::shell::open_own_dir(&app, dir).or_log("open the stats directory");
 }
 
 #[cfg(test)]

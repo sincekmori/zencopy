@@ -182,16 +182,20 @@ export const ko: Messages = {
     failed: (reason) => `실패: ${reason}`,
     importNotAPrompt: "프롬프트가 아닙니다. `---` YAML frontmatter와 그 뒤의 본문이 필요합니다.",
     importNoLabel: "프롬프트에 label이 없습니다.",
-    importInvalidId: (id) => `유효하지 않은 프롬프트 id입니다: '${id}'`,
-    importBuiltinId: (id) =>
-      `'${id}'은(는) 기본 제공 프롬프트의 id입니다. 파일의 id를 변경한 뒤 다시 시도하세요.`,
-    importReservedId: (id) =>
-      `'${id}'은(는) 'zencopy-'로 시작합니다. 이 id 접두사는 사전 설치 프롬프트 전용입니다.`,
-    importIdExists: (id) =>
-      `id가 '${id}'인 프롬프트가 이미 있습니다. 먼저 삭제하거나 파일의 id를 변경하세요.`,
     importTooLarge: "파일이 너무 커서 프롬프트로 가져올 수 없습니다.",
     labelExists: (label) =>
       `'${label}'(이)라는 이름의 프롬프트가 이미 있습니다. 다른 이름을 사용하세요.`,
+    foldersTitle: "폴더",
+    foldersHint:
+      "폴더를 추가하면 그 안의 프롬프트와 규칙을 사용할 수 있습니다. 공유 폴더라면 소유자가 바꾼 내용도 그대로 전달됩니다.",
+    addFolder: "폴더 추가",
+    openOwnFolder: "내 폴더 열기",
+    openFolder: "폴더 열기",
+    removeFolder: "목록에서 제외",
+    folderMissing: "지금은 이 폴더를 찾을 수 없습니다.",
+    folderEmpty: "이 폴더에는 프롬프트가 없습니다.",
+    folderExists: (name) => `이 폴더는 이미 "${name}"(으)로 추가되어 있습니다.`,
+    folderOwn: "내 프롬프트 폴더입니다. 이미 사용 중입니다.",
   },
   rules: {
     title: "규칙",
@@ -220,6 +224,7 @@ export const ko: Messages = {
     needsValidBounds: "최소 글자 수는 최대 글자 수보다 클 수 없습니다.",
     moveUp: "위로",
     moveDown: "아래로",
+    sharedTitle: (folder) => `"${folder}"의 규칙(내 규칙 다음에 확인)`,
   },
   ai: {
     title: "AI",

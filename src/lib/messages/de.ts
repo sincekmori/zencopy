@@ -187,16 +187,20 @@ export const de: Messages = {
     failed: (reason) => `Fehlgeschlagen: ${reason}`,
     importNotAPrompt: "Kein Prompt: erwartet wird `---`-YAML-Frontmatter, gefolgt vom Prompt-Text.",
     importNoLabel: "Dem Prompt fehlt das label.",
-    importInvalidId: (id) => `Ungültige Prompt-id: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' ist die id eines eingebauten Prompts — ändere die id in der Datei und versuche es erneut.`,
-    importReservedId: (id) =>
-      `'${id}' beginnt mit 'zencopy-' — dieses id-Präfix ist den vorinstallierten Prompts vorbehalten.`,
-    importIdExists: (id) =>
-      `Ein Prompt mit der id '${id}' existiert bereits — lösche ihn zuerst oder ändere die id in der Datei.`,
     importTooLarge: "Die Datei ist zu groß für einen Prompt.",
     labelExists: (label) =>
       `Ein Prompt namens '${label}' existiert bereits — wähle einen anderen Namen.`,
+    foldersTitle: "Ordner",
+    foldersHint:
+      "Füge einen Ordner hinzu, um die Prompts und Regeln darin zu nutzen. Bei einem geteilten Ordner kommen auch die Änderungen seines Besitzers bei dir an.",
+    addFolder: "Ordner hinzufügen",
+    openOwnFolder: "Eigenen Ordner öffnen",
+    openFolder: "Ordner öffnen",
+    removeFolder: "Aus der Liste entfernen",
+    folderMissing: "Dieser Ordner ist gerade nicht auffindbar.",
+    folderEmpty: "In diesem Ordner sind keine Prompts.",
+    folderExists: (name) => `Dieser Ordner ist bereits als „${name}“ hinzugefügt.`,
+    folderOwn: "Das ist dein eigener Prompt-Ordner — er wird bereits verwendet.",
   },
   rules: {
     title: "Regeln",
@@ -227,6 +231,7 @@ export const de: Messages = {
     needsValidBounds: "Min. Zeichen darf Max. Zeichen nicht überschreiten.",
     moveUp: "Nach oben",
     moveDown: "Nach unten",
+    sharedTitle: (folder) => `Regeln aus „${folder}“ (nach deinen geprüft)`,
   },
   ai: {
     title: "KI",

@@ -91,7 +91,7 @@ export function useLocale(): Locale {
 }
 
 /**
- * Returns a function that resolves an prompt's display label: a localized
+ * Returns a function that resolves a prompt's display label: a localized
  * override for a pre-installed prompt (keyed by id), else the prompt's own
  * label. Use everywhere a label is shown, so built-ins follow the UI language
  * while user prompts stay verbatim.

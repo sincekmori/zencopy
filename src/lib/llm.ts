@@ -25,7 +25,7 @@ export const EMPTY_RESULT = "empty-result";
  *  DEFAULT_ROLE is the same role, pinned by a ts_mirror test there.) */
 export const REQUIRED_ROLES = ["default"] as const;
 
-/** One turn of an prompt thread: the follow-up question that produced the
+/** One turn of a prompt thread: the follow-up question that produced the
  *  reply (`text` is partial while the turn still streams). The first turn
  *  has no `question` — its question is the prompt's rendered prompt itself —
  *  except in a Custom thread, where the user's typed instruction is the first
@@ -86,7 +86,7 @@ export interface StreamOutcome {
 // cost is noise next to the LLM round trip (and the popup warms it on mount).
 
 /**
- * Stream an prompt: render its Liquid templates, then stream the model's text,
+ * Stream a prompt: render its Liquid templates, then stream the model's text,
  * revealing only the text between the result tags. `onChunk` receives the
  * text-so-far; the returned promise resolves with the outcome — the final
  * text (or what streamed before `signal` aborted) plus the model and token
@@ -131,8 +131,8 @@ export async function testConnection(): Promise<void> {
 }
 
 /**
- * Draft an prompt instruction from the user's rough description, using the
- * default role. Same failure modes as an prompt run (NOT_CONFIGURED,
+ * Draft a prompt instruction from the user's rough description, using the
+ * default role. Same failure modes as a prompt run (NOT_CONFIGURED,
  * INVALID_CONFIG, EMPTY_RESULT).
  */
 export async function draftInstruction(description: string): Promise<string> {

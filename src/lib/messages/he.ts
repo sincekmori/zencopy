@@ -177,14 +177,19 @@ export const he: Messages = {
     failed: (reason) => `נכשל: ${reason}`,
     importNotAPrompt: "זה אינו פרומפט: נדרש frontmatter YAML בין `---`, ואחריו גוף הפרומפט.",
     importNoLabel: "לפרומפט אין label.",
-    importInvalidId: (id) => `ה‑id של הפרומפט אינו תקין: '${id}'`,
-    importBuiltinId: (id) => `'${id}' הוא id של פרומפט מובנה — שנו את ה‑id בקובץ ונסו שוב.`,
-    importReservedId: (id) =>
-      `'${id}' מתחיל ב-'${isolate("zencopy-")}' — קידומת id זו שמורה לפרומפטים המותקנים מראש.`,
-    importIdExists: (id) =>
-      `פרומפט עם ה‑id '${id}' כבר קיים — מחקו אותו קודם, או שנו את ה‑id בקובץ.`,
     importTooLarge: "הקובץ גדול מדי בשביל פרומפט.",
     labelExists: (label) => `כבר קיים פרומפט בשם '${label}' — בחרו שם אחר.`,
+    foldersTitle: "תיקיות",
+    foldersHint:
+      "הוסיפו תיקייה כדי להשתמש בפרומפטים ובכללים שבה. בתיקייה משותפת יגיעו אליכם גם השינויים של בעליה.",
+    addFolder: "הוספת תיקייה",
+    openOwnFolder: "פתיחת התיקייה שלכם",
+    openFolder: "פתיחת תיקייה",
+    removeFolder: "הסרה מהרשימה",
+    folderMissing: "לא ניתן למצוא את התיקייה הזו כרגע.",
+    folderEmpty: "אין פרומפטים בתיקייה הזו.",
+    folderExists: (name) => `התיקייה הזו כבר נוספה בשם "${name}".`,
+    folderOwn: "זו תיקיית הפרומפטים שלכם עצמכם, והיא כבר בשימוש.",
   },
   rules: {
     title: "כללים",
@@ -213,6 +218,7 @@ export const he: Messages = {
     needsValidBounds: "מינימום התווים לא יכול לעלות על המקסימום.",
     moveUp: "העברה למעלה",
     moveDown: "העברה למטה",
+    sharedTitle: (folder) => `הכללים של "${folder}" (נבדקים אחרי הכללים שלכם)`,
   },
   ai: {
     title: "AI",

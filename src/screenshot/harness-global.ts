@@ -24,6 +24,22 @@ export interface HarnessGlobal {
   replay?: Replay[];
   /** Out: the commands invoked that no handler answers. */
   unhandled?: string[];
+  /** In: the prompt folders the user has added — what the app lists besides
+   *  the pre-installed prompts and the default rules. */
+  folders?: HarnessFolder[];
+}
+
+/** An added prompt folder as the harness serves it: what Rust would read off
+ *  the folder's files (`list_prompt_folders`, `list_prompts_ui`,
+ *  `get_rules_ui`). A prompt and a rule name a prompt by its full id, the
+ *  folder's name in front. */
+interface HarnessFolder {
+  name: string;
+  path: string;
+  /** False for a folder that is listed and not there to be read. */
+  available: boolean;
+  prompts: { id: string; label: string; instructions: string; prompt: string }[];
+  rules: { when: Record<string, unknown>; prompt: string }[];
 }
 
 /** What a replayed call needs of a {@link ModelCall}: the response. */

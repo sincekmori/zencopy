@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { TriggerNotice } from "@/components/trigger-notice.tsx";
+import { TextLink } from "@/components/ui/text-link.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { FIELD } from "@/components/ui/field.ts";
 import { WelcomeHero } from "@/components/welcome-hero.tsx";
@@ -95,16 +96,14 @@ export function Welcome({ onStart }: { onStart: () => void }): React.JSX.Element
           />
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             {t.welcome.keyHint}{" "}
-            <button
-              type="button"
-              className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground"
+            <TextLink
               onClick={() => {
                 void invoke("open_url", { url: FREE_KEY_URL });
               }}
             >
               aistudio.google.com
               <ExternalLink className="size-3" />
-            </button>
+            </TextLink>
           </p>
         </div>
 

@@ -186,15 +186,19 @@ export const es: Messages = {
     importNotAPrompt:
       "No es un prompt: se espera frontmatter YAML `---` seguido del cuerpo del prompt.",
     importNoLabel: "El prompt no tiene label.",
-    importInvalidId: (id) => `Id de prompt no válido: '${id}'.`,
-    importBuiltinId: (id) =>
-      `'${id}' es el id de un prompt integrado — cambia el id en el archivo y vuelve a intentarlo.`,
-    importReservedId: (id) =>
-      `'${id}' empieza por 'zencopy-': ese prefijo de id está reservado a los prompts preinstalados.`,
-    importIdExists: (id) =>
-      `Ya existe un prompt con el id '${id}' — elimínalo primero o cambia el id en el archivo.`,
     importTooLarge: "El archivo es demasiado grande para ser un prompt.",
     labelExists: (label) => `Ya existe un prompt llamado '${label}' — elige otro nombre.`,
+    foldersTitle: "Carpetas",
+    foldersHint:
+      "Añade una carpeta para usar los prompts y las reglas que contiene. Si es una carpeta compartida, también te llegan los cambios de su propietario.",
+    addFolder: "Añadir carpeta",
+    openOwnFolder: "Abrir tu carpeta",
+    openFolder: "Abrir carpeta",
+    removeFolder: "Quitar de la lista",
+    folderMissing: "Ahora mismo no se encuentra esta carpeta.",
+    folderEmpty: "No hay prompts en esta carpeta.",
+    folderExists: (name) => `Esta carpeta ya está añadida como «${name}».`,
+    folderOwn: "Esta es tu propia carpeta de prompts; ya está en uso.",
   },
   rules: {
     title: "Reglas",
@@ -225,6 +229,7 @@ export const es: Messages = {
     needsValidBounds: "El mínimo de caracteres no puede superar el máximo.",
     moveUp: "Subir",
     moveDown: "Bajar",
+    sharedTitle: (folder) => `Reglas de «${folder}» (se comprueban después de las tuyas)`,
   },
   ai: {
     title: "IA",
