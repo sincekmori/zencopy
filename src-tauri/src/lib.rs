@@ -11,8 +11,12 @@ mod capture;
 mod config;
 /// Prompt folders: where prompts and rules are read from.
 mod folders;
+/// What the prompt folders hold, as last read; reading them off the copy.
+mod library;
 /// Prompts: built-ins, the folders' files, and their commands.
 mod prompts;
+/// Repositories as prompt folders: the copies the app keeps of them.
+mod repositories;
 /// Capture → prompt rules.
 mod rules;
 /// Handing URLs and folders to the OS shell.
@@ -30,14 +34,18 @@ use crate::config::{
     STORE_FILE, config_base, read_catalog, reset_all_settings, store_value, write_catalog,
 };
 use crate::folders::{
-    add_prompt_folder, folders, list_prompt_folders, move_prompt_folder, open_prompt_folder,
-    remove_prompt_folder,
+    add_prompt_folder, add_prompt_repository, make_prompt_folder_at, move_prompt_folder,
+    open_prompt_folder, remove_prompt_folder,
 };
 use crate::prompts::{
-    delete_prompt, export_prompt_file, import_prompt, import_prompt_from_file, list_prompts_ui,
-    read_prompts, save_prompt,
+    delete_prompt, export_prompt_file, get_quick_prompts, import_prompt, import_prompt_from_file,
+    list_prompts_ui, prompts_tab, read_prompts, save_prompt, set_quick_prompts,
 };
-use crate::rules::{get_rules_ui, read_rules, resolve_prompt, set_kind_prompt, set_overrides};
+use crate::repositories::update_prompt_repository;
+use crate::rules::{
+    add_rule, change_rule, kind_choices, move_rule, problems, read_rules, resolve_prompt,
+    rules_off, set_kind_prompt, set_rule_on,
+};
 use crate::shell::{open_log_dir, open_url};
 use crate::stats::{
     export_usage_csv, open_catalog_file, open_stats_dir, read_usage_stats, record_usage,
@@ -75,23 +83,44 @@ impl<T, E: std::fmt::Display> OrLog for Result<T, E> {
 
 /// Warn about something that stays as it is until somebody mends it — a
 /// prompt file that does not parse, a rule naming a prompt that is not
-/// there — once, and not again for as long as the app runs. Prompts and
-/// rules are read anew at every copy, so each such thing would otherwise be
+/// there — once, and not again for as long as the app runs. What the folders
+/// hold is gone through at every copy, so each such thing would otherwise be
 /// said at every copy, and what a shared folder's owner has to mend the
 /// reader of the log cannot. Only the wording is remembered: a different
 /// problem, or the same one at another file, is a different line.
 pub(crate) fn warn_once(message: String) {
     static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> =
         std::sync::Mutex::new(std::collections::BTreeSet::new());
-    // A poisoned lock only means a thread panicked while warning; the set is
-    // whole either way.
-    let mut said = SAID
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut said = lock(&SAID);
     if !said.contains(&message) {
         log::warn!("{message}");
         said.insert(message);
     }
+}
+
+/// Lock a mutex whose value is whole whenever the lock is free — one that is
+/// only ever replaced or added to under it — so a holder that panicked took
+/// nothing with it, and the poison it left is no reason to lose the value.
+/// (A release build aborts on a panic, and never sees one.)
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Run `work` — which waits for a person or for the network: a file dialog,
+/// a run of git — where it holds up nobody. A command marked `(async)` runs
+/// on one of the async runtime's threads, of which there are as many as the
+/// computer has cores, and every such command of every window needs one: two
+/// that wait for minutes on a computer with two cores, and the popup could
+/// not list its prompts. This is the runtime's pool for what blocks, whose
+/// threads come and go with the work.
+pub(crate) async fn off_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 /// The latest trigger status copycopy reported. The status handler in setup
@@ -105,7 +134,30 @@ static TRIGGER_STATUS: std::sync::Mutex<Option<copycopy::TriggerStatus>> =
 /// The latest trigger status (`None` until the listener settles).
 #[tauri::command]
 fn trigger_status() -> Option<copycopy::TriggerStatus> {
-    TRIGGER_STATUS.lock().ok().and_then(|latest| latest.clone())
+    lock(&TRIGGER_STATUS).clone()
+}
+
+/// Keep what the trigger says of itself for the windows that open later,
+/// and tell the ones that are there.
+fn report_trigger_status(app: &tauri::AppHandle, status: copycopy::TriggerStatus) {
+    app.emit("trigger-status", &status)
+        .or_log("emit trigger-status");
+    *lock(&TRIGGER_STATUS) = Some(status);
+}
+
+/// Give the tray its menu anew, in `locale`: its labels follow the
+/// language, its update item the version on offer. `when` is what changed,
+/// for the log.
+fn relabel_tray(app: &tauri::AppHandle, locale: crate::tray::Locale, when: &str) {
+    match build_tray_menu(app, locale) {
+        Ok(menu) => {
+            if let Some(tray) = app.tray_by_id("main") {
+                tray.set_menu(Some(menu))
+                    .or_log(&format!("tray: relabel on {when}"));
+            }
+        }
+        Err(error) => log::warn!("tray relabel on {when} failed: {error}"),
+    }
 }
 
 /// The version the update manager (src/lib/updater.ts, hosted by the hidden
@@ -118,31 +170,22 @@ pub(crate) static UPDATE_VERSION: std::sync::Mutex<Option<String>> = std::sync::
 /// live changes ride the `update-state` event.
 #[tauri::command]
 fn update_state() -> Option<String> {
-    UPDATE_VERSION.lock().ok().and_then(|latest| latest.clone())
+    lock(&UPDATE_VERSION).clone()
 }
 
 /// Store the offered version, relabel the tray with (or without) its update
 /// item, and broadcast `update-state` to every window.
 #[tauri::command]
 fn set_update_state(app: tauri::AppHandle, version: Option<String>) {
-    match UPDATE_VERSION.lock() {
-        Ok(mut latest) => {
-            if *latest == version {
-                return; // the 24h re-check found nothing new — no tray churn
-            }
-            *latest = version.clone();
+    {
+        // Let go before the tray menu is built: its builder reads this too.
+        let mut latest = lock(&UPDATE_VERSION);
+        if *latest == version {
+            return; // the 24h re-check found nothing new — no tray churn
         }
-        Err(_) => return,
+        latest.clone_from(&version);
     }
-    match build_tray_menu(&app, app_locale(&app)) {
-        Ok(menu) => {
-            if let Some(tray) = app.tray_by_id("main") {
-                tray.set_menu(Some(menu))
-                    .or_log("tray: relabel on update state change");
-            }
-        }
-        Err(error) => log::warn!("tray relabel on update state change failed: {error}"),
-    }
+    relabel_tray(&app, app_locale(&app), "update state change");
     app.emit("update-state", &version)
         .or_log("emit update-state");
 }
@@ -323,14 +366,21 @@ pub fn run() {
             open_catalog_file,
             export_usage_csv,
             open_stats_dir,
-            set_overrides,
-            get_rules_ui,
+            add_rule,
+            change_rule,
+            move_rule,
+            set_rule_on,
+            prompts_tab,
+            get_quick_prompts,
+            set_quick_prompts,
             reset_all_settings,
             export_prompt_file,
             import_prompt,
             import_prompt_from_file,
-            list_prompt_folders,
             add_prompt_folder,
+            make_prompt_folder_at,
+            add_prompt_repository,
+            update_prompt_repository,
             remove_prompt_folder,
             move_prompt_folder,
             open_prompt_folder,
@@ -389,7 +439,7 @@ pub fn run() {
             }
             match config_base(app.handle()) {
                 Some(dir) => log::info!(
-                    "config dir (ai-sdk-catalog.json, prompts/ with rules.json): {}",
+                    "config dir (ai-sdk-catalog.json, prompts/ with zencopy.json): {}",
                     dir.display()
                 ),
                 None => log::warn!("config dir unavailable"),
@@ -425,10 +475,11 @@ pub fn run() {
                     .cloned()
                     .ok_or("the app icon is missing")?
             };
-            // The fixed id lets set_update_state find the tray again when the
-            // update item needs to appear or disappear. Its menu's clicks land
-            // in the builder's on_menu_event.
-            let tray = TrayIconBuilder::with_id("main")
+            // The fixed id lets relabel_tray find the tray again when its
+            // menu has to change: the app keeps the icon, and what `build`
+            // hands back is one more handle to it. The menu's clicks land in
+            // the builder's on_menu_event.
+            TrayIconBuilder::with_id("main")
                 .icon_templated(tray_icon)
                 .tooltip("ZenCopy")
                 .menu(&menu)
@@ -445,14 +496,19 @@ pub fn run() {
                     let locale = serde_json::from_str::<String>(event.payload())
                         .map(|tag| locale_from_tag(&tag))
                         .unwrap_or_else(|_| app_locale(&handle));
-                    match build_tray_menu(&handle, locale) {
-                        Ok(menu) => tray
-                            .set_menu(Some(menu))
-                            .or_log("tray: relabel on locale change"),
-                        Err(error) => log::warn!("tray relabel failed: {error}"),
-                    }
+                    relabel_tray(&handle, locale, "locale change");
                 });
             }
+
+            // Your own prompt folder is there from the first start on, and
+            // a prompt folder like any other. Then begin reading the folders:
+            // what one of them is slow to give — files a sync client has yet
+            // to fetch — is then there by the first copy.
+            crate::folders::ensure_own_folder(app.handle());
+            crate::library::warm(app.handle());
+            // The copies of the repositories on the list are brought up to
+            // date now, and once a day from now on, off this thread.
+            crate::repositories::keep_current(app.handle());
 
             // The one and only trigger: global Ctrl/Cmd + C + C, via copycopy.
             // `start` must run on the main run loop thread (this setup hook); the
@@ -473,14 +529,19 @@ pub fn run() {
                             log::info!("capture: blank content, ignored");
                             return;
                         };
-                        // Read now, and the folders found once for both: a
-                        // prompt or a rule edited since the last copy counts.
-                        let folders = folders(&handle);
-                        let prompts = read_prompts(&folders);
-                        let rules = read_rules(&folders);
-                        let prompt = resolve_prompt(&rules, &prompts, &event, source.kind());
+                        // What the folders hold as far as the library knows
+                        // it a moment from now, asked once for both: a prompt
+                        // or a rule edited since the last copy counts, and a
+                        // file that is slow to read does not hold this up.
+                        let read = crate::library::current(&handle);
+                        let prompts = read_prompts(&read);
+                        let rules = read_rules(&read, &kind_choices(&handle), &rules_off(&handle));
+                        let resolved = resolve_prompt(&rules, &prompts, &event, source.kind());
+                        // What the same look at the folders found that cannot
+                        // do what it says, whichever prompt this copy runs.
+                        let problems = problems(&handle, &read, &rules, &prompts);
                         let corner = current_corner(&handle);
-                        let payload = build_capture_payload(&event, source, prompt);
+                        let payload = build_capture_payload(&event, source, &resolved, problems);
                         log::debug!(
                             "capture: kind={} runnable={}",
                             payload.kind,
@@ -496,12 +557,7 @@ pub fn run() {
                     // reach the user — the welcome and settings windows show them.
                     move |status| {
                         log_trigger_status(&status);
-                        if let Ok(mut latest) = TRIGGER_STATUS.lock() {
-                            *latest = Some(status.clone());
-                        }
-                        status_handle
-                            .emit("trigger-status", &status)
-                            .or_log("emit trigger-status");
+                        report_trigger_status(&status_handle, status);
                     },
                 );
                 match capture {
@@ -518,11 +574,7 @@ pub fn run() {
                         let status = copycopy::TriggerStatus::Failed {
                             message: error.to_string(),
                         };
-                        if let Ok(mut latest) = TRIGGER_STATUS.lock() {
-                            *latest = Some(status.clone());
-                        }
-                        app.emit("trigger-status", &status)
-                            .or_log("emit trigger-status");
+                        report_trigger_status(app.handle(), status);
                     }
                 }
             }
@@ -562,6 +614,19 @@ mod ts_mirror_tests {
     const CAPTURE_TS: &str = include_str!("../../src/lib/capture.ts");
     const PROMPTS_TS: &str = include_str!("../../src/lib/prompts.ts");
 
+    /// The copies of added repositories are brought up to date as often as
+    /// the app looks for its own update: one day, said once on each side.
+    #[test]
+    fn repositories_are_updated_as_often_as_the_app_is_looked_for() {
+        const UPDATER_TS: &str = include_str!("../../src/lib/updater.ts");
+        let day = crate::repositories::UPDATE_EVERY;
+        assert_eq!(day, std::time::Duration::from_secs(24 * 60 * 60));
+        assert!(
+            UPDATER_TS.contains("const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;"),
+            "updater.ts must look for an update once a day, as repositories.rs brings its copies up to date"
+        );
+    }
+
     #[test]
     fn store_file_matches_the_frontend() {
         assert!(
@@ -583,7 +648,8 @@ mod ts_mirror_tests {
         const EVENTS_TS: &str = include_str!("../../src/lib/use-tauri-event.ts");
         use crate::tray::LOCALE_KEY;
         use crate::windows::{
-            POPUP_CORNER_KEY, TEXT_SIZE_CHANGED, TEXT_SIZE_KEY, WINDOW_CLOSED, WINDOW_OPENED,
+            POPUP_CORNER_KEY, SETTINGS_TAB, TEXT_SIZE_CHANGED, TEXT_SIZE_KEY, WINDOW_CLOSED,
+            WINDOW_OPENED,
         };
 
         for (source, file, name) in [
@@ -591,8 +657,15 @@ mod ts_mirror_tests {
             (SETTINGS_TS, "settings.ts", POPUP_CORNER_KEY),
             (SETTINGS_TS, "settings.ts", TEXT_SIZE_KEY),
             (SETTINGS_TS, "settings.ts", LOCALE_KEY),
+            (
+                SETTINGS_TS,
+                "settings.ts",
+                crate::prompts::QUICK_PROMPTS_CHANGED,
+            ),
+            (SETTINGS_TSX, "settings.tsx", SETTINGS_TAB),
             (SETTINGS_TSX, "settings.tsx", TEXT_SIZE_CHANGED),
             (SETTINGS_TSX, "settings.tsx", LOCALE_CHANGED),
+            (PROMPTS_TS, "prompts.ts", crate::library::PROMPTS_CHANGED),
             (EVENTS_TS, "use-tauri-event.ts", WINDOW_OPENED),
             (EVENTS_TS, "use-tauri-event.ts", WINDOW_CLOSED),
         ] {
@@ -601,6 +674,30 @@ mod ts_mirror_tests {
                 "{file} must spell \"{name}\" as Rust does"
             );
         }
+    }
+
+    /// How far the app has come with an added folder crosses the IPC
+    /// boundary by name; one the frontend does not know would leave the
+    /// folder's row saying nothing, silently.
+    #[test]
+    fn folder_states_match_the_frontend() {
+        use crate::library::Seen;
+
+        let names: Vec<String> = [
+            Seen::Reading,
+            Seen::Away,
+            Seen::Plain,
+            Seen::Unread,
+            Seen::Ready,
+        ]
+        .iter()
+        .map(|seen| serde_json::to_string(seen).expect("a name"))
+        .collect();
+        let states = format!("state: z.enum([{}])", names.join(", "));
+        assert!(
+            PROMPTS_TS.contains(&states),
+            "prompts.ts must name a folder's states as Rust does ({states})"
+        );
     }
 
     /// The frontend's locale codes, as messages/index.ts lists them.
@@ -727,18 +824,6 @@ mod ts_mirror_tests {
         }
     }
 
-    /// DEFAULT_QUICK_PROMPTS in settings.ts names pre-installed prompts by id;
-    /// renaming a built-in here would leave a quick slot empty over there.
-    #[test]
-    fn builtin_ids_appear_in_frontend_defaults() {
-        for (id, _) in DEFAULT_PROMPTS {
-            assert!(
-                SETTINGS_TS.contains(&format!("\"{id}\"")),
-                "built-in prompt '{id}' missing from settings.ts defaults"
-            );
-        }
-    }
-
     /// The popup recognizes Custom by id (CUSTOM_PROMPT_ID in prompts.ts) to
     /// hold its first run until the user types; that id must name a
     /// pre-installed prompt, or Custom silently becomes an empty slot.
@@ -773,35 +858,33 @@ mod ts_mirror_tests {
         );
     }
 
-    /// rules.json (the default rules table) may only reference built-ins;
-    /// an unknown id would make captures of that kind silently do nothing.
-    /// It must also route EVERY kind — a missing key would leave captures of
-    /// that kind inert out of the box — and the frontend's ROUTABLE_KINDS
+    /// kinds.json (the prompt each kind of copy runs out of the box) may only
+    /// name built-ins; an unknown one would stop every capture of that kind.
+    /// It must also name one for EVERY kind — a missing kind would leave its
+    /// captures inert out of the box — and the frontend's ROUTABLE_KINDS
     /// must list the same kinds, or the settings UI would show phantom rows
     /// or hide real ones.
     #[test]
-    fn default_rules_uses_builtin_ids() {
-        let rules: serde_json::Value =
-            serde_json::from_str(include_str!("../prompts/rules.json")).expect("rules.json parses");
-        let table = rules.as_object().expect("rules.json is an object");
+    fn default_kinds_run_builtin_prompts() {
+        let defaults = &*crate::rules::DEFAULT_BY_KIND;
         for kind in crate::rules::RULE_KINDS {
             assert!(
-                table.contains_key(kind),
-                "rules.json must route kind '{kind}' out of the box"
+                defaults.contains_key(kind),
+                "kinds.json must say what kind '{kind}' runs out of the box"
             );
             assert!(
                 PROMPTS_TS.contains(&format!("\"{kind}\"")),
                 "kind '{kind}' missing from ROUTABLE_KINDS in prompts.ts"
             );
         }
-        for (kind, prompt) in table {
-            if kind == "overrides" {
-                continue;
-            }
-            let id = prompt.as_str().expect("rules target is a string");
+        for (kind, id) in defaults {
+            assert!(
+                crate::rules::RULE_KINDS.contains(&kind.as_str()),
+                "kinds.json names '{kind}', which is no kind of copy"
+            );
             assert!(
                 is_builtin_prompt(id),
-                "rules.json routes '{kind}' to unknown prompt '{id}'"
+                "kinds.json has '{kind}' run the unknown prompt '{id}'"
             );
         }
     }

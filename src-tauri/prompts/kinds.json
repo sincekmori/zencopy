@@ -1,6 +1,5 @@
 {
   "text": "zencopy-summarize",
   "image": "zencopy-explain",
-  "files": "zencopy-explain",
-  "overrides": []
+  "files": "zencopy-explain"
 }

@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { FIELD } from "@/components/ui/field.ts";
 import { ResizeHandles } from "@/components/resize-handles.tsx";
 import { ZenCopyMark } from "@/components/zencopy-mark.tsx";
-import { CUSTOM_PROMPT_ID, type PromptInfo, listPrompts } from "@/lib/prompts.ts";
+import { CUSTOM_PROMPT_ID, type PromptInfo, listPrompts, PROMPTS_CHANGED } from "@/lib/prompts.ts";
 import {
   ATTACHMENT_TOO_LARGE,
   buildAttachments,
@@ -52,14 +52,16 @@ import { TRIGGER_MODIFIER } from "@/lib/platform.ts";
 import {
   getCostLimit,
   getQuickPrompts,
+  QUICK_PROMPTS_CHANGED,
   isConfirmAttachments,
   isDevMode,
   isPopupCostShown,
   isStatsEnabled,
   setConfirmAttachments,
 } from "@/lib/settings.ts";
+import type { SettingsTab } from "@/lib/settings-tabs.ts";
 import { cn } from "@/lib/utils.ts";
-import { siteUrl } from "@/lib/site.ts";
+import { openSite } from "@/lib/site.ts";
 import { useUpdateVersion } from "@/lib/updater.ts";
 import { useLiveValue, useTauriEvent } from "@/lib/use-tauri-event.ts";
 import { screenshotScenario } from "@/lib/screenshot.ts";
@@ -133,8 +135,11 @@ async function dragWindow(event: React.PointerEvent<HTMLDivElement>): Promise<vo
   }
 }
 
-function openSettings(): void {
-  void invoke("open_settings");
+/** Open the settings window — as it was left, or on `tab`: the prompts tab
+ *  is where the prompts, their folders and the rules are, and so the place
+ *  that says which of them cannot do what it says. */
+function openSettings(tab?: SettingsTab): void {
+  void invoke("open_settings", { tab });
 }
 
 function hidePopup(): void {
@@ -194,6 +199,16 @@ function showMonthCost(show: (cost: number | undefined) => void): void {
       show(undefined);
     }
   })();
+}
+
+/** List the prompts anew and hand them to `show`. A list that cannot be had
+ *  is logged, and the one at hand stays. */
+async function listPromptsInto(show: (prompts: PromptInfo[]) => void): Promise<void> {
+  try {
+    show(await listPrompts());
+  } catch (error) {
+    log.error("listing prompts failed", error);
+  }
 }
 
 /** One turn of a thread. Its own component so the compiler's memoization
@@ -437,7 +452,7 @@ export function Popup(): React.JSX.Element {
   const [menuFilter, setMenuFilter] = useState("");
   const [prompts, setPrompts] = useState<PromptInfo[]>([]);
   // The prompt ids bound to the number keys (settings), in slot order.
-  const [quickIds] = useLiveValue<string[]>(getQuickPrompts, "quick-prompts-changed", []);
+  const [quickIds] = useLiveValue<string[]>(getQuickPrompts, QUICK_PROMPTS_CHANGED, []);
   // The "Show template variables" toggle (stored as `devMode`).
   const [devMode] = useLiveValue(isDevMode, "dev-mode-changed", false);
   // Usage statistics (settings toggle, default on): append invocation events.
@@ -754,6 +769,12 @@ export function Popup(): React.JSX.Element {
     })();
   };
 
+  // A folder that was slow to read has been read: the list at hand was
+  // answered without it.
+  useTauriEvent(PROMPTS_CHANGED, () => {
+    void listPromptsInto(setPrompts);
+  });
+
   // The capture stream. useTauriEvent always invokes the latest closure, so
   // `run` (which closes over `t` and `locale`) needs no ref mirroring here.
   useTauriEvent<CapturePayload>("capture", (raw) => {
@@ -776,13 +797,7 @@ export function Popup(): React.JSX.Element {
     // re-copy of identical content keeps every prompt's result valid.
     // Refresh the prompt list so edits on disk show up without the menu
     // ever being opened.
-    void (async () => {
-      try {
-        setPrompts(await listPrompts());
-      } catch (error) {
-        log.error("listing prompts failed", error);
-      }
-    })();
+    void listPromptsInto(setPrompts);
     startView();
     run(incoming);
   });
@@ -837,6 +852,8 @@ export function Popup(): React.JSX.Element {
         prompt: POPUP_RESULT_SOURCE,
         vars: {},
         runnable: true,
+        missing: false,
+        problems: 0,
       });
       setResults(
         custom
@@ -857,11 +874,7 @@ export function Popup(): React.JSX.Element {
       );
       // The quick-slot chips resolve against the prompt list, which normally
       // loads on capture — load it for the fixture too.
-      try {
-        setPrompts(await listPrompts());
-      } catch (error) {
-        log.error("listing prompts failed", error);
-      }
+      await listPromptsInto(setPrompts);
     })();
   }, [locale]);
 
@@ -999,9 +1012,8 @@ export function Popup(): React.JSX.Element {
   };
 
   // The palette: the full prompt list, for the long tail beyond the quick
-  // slots. It opens at once on the list at hand, and the list is re-read from
-  // disk on every open, so file edits show up a moment later — a folder on a
-  // drive slow to answer must not keep the palette shut.
+  // slots. It opens at once on the list at hand, and the list is asked for
+  // anew on every open, so file edits show up a moment later.
   const toggleMenu = (): void => {
     if (menuOpen) {
       setMenuOpen(false);
@@ -1009,13 +1021,7 @@ export function Popup(): React.JSX.Element {
     }
     setMenuFilter("");
     setMenuOpen(true);
-    void (async () => {
-      try {
-        setPrompts(await listPrompts());
-      } catch (error) {
-        log.error("listing prompts failed", error);
-      }
-    })();
+    void listPromptsInto(setPrompts);
   };
 
   // What the palette's filter field asks for, as the list is searched.
@@ -1034,6 +1040,7 @@ export function Popup(): React.JSX.Element {
       instructions: prompt.instructions,
       prompt: prompt.prompt,
       runnable: true,
+      missing: false,
     };
     startView();
     // A prompt that already ran (or is still streaming) just becomes the
@@ -1141,6 +1148,9 @@ export function Popup(): React.JSX.Element {
   // What the composer asks for: Custom's opening request, else a follow-up.
   const composerLabel = awaitingInstruction ? t.popup.custom : t.popup.followUp;
 
+  // Whether something in the settings cannot do what it says, as of this
+  // capture (Rust counted while it looked at the folders for it).
+  const troubled = payload !== undefined && payload.problems > 0;
   // The quick slots, resolved: each number's prompt, or undefined when its id
   // names a deleted prompt. Positions are preserved (the number IS the slot),
   // so a gone prompt leaves a gap rather than shifting the rest.
@@ -1348,8 +1358,8 @@ export function Popup(): React.JSX.Element {
                       )}
                     />
                     <span className="truncate">{promptLabel(prompt.id, prompt.label)}</span>
-                    {/* Whose it is, for a prompt of an added folder: two
-                        folders may each hold a "Summary". */}
+                    {/* Whose it is, for a prompt of a folder that goes by a
+                        name: two folders may each hold a "Summary". */}
                     {prompt.folder === null ? undefined : (
                       <span className="ms-auto max-w-[45%] shrink-0 truncate text-muted-foreground">
                         {prompt.folder}
@@ -1472,7 +1482,14 @@ export function Popup(): React.JSX.Element {
         {promptRow}
         {awaitingSend ? confirmCard : resultView}
         {setup ? (
-          <Button variant="outline" size="sm" className="self-start" onClick={openSettings}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              openSettings();
+            }}
+          >
             <Settings className="size-3.5" />
             {t.popup.openSettings}
           </Button>
@@ -1486,18 +1503,36 @@ export function Popup(): React.JSX.Element {
         {devVarsView}
         {promptRow}
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">{t.popup.noPrompt}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              void invoke("open_url", { url: siteUrl(locale, "configuration/#rulesjson") });
-            }}
-          >
-            {t.popup.rulesDocs}
-            <ExternalLink className="size-3" />
-          </Button>
+          <p className="text-xs text-muted-foreground">
+            {payload.missing ? t.popup.promptMissing : t.popup.noPrompt}
+          </p>
+          {/* A prompt that is missing is a setting to mend, and the settings
+              say which; nothing set to run is a thing to read about. */}
+          {payload.missing ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                openSettings("prompts");
+              }}
+            >
+              <Settings className="size-3.5" />
+              {t.popup.openSettings}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                openSite(locale, "configuration/#rulesjson");
+              }}
+            >
+              {t.popup.rulesDocs}
+              <ExternalLink className="size-3" />
+            </Button>
+          )}
         </div>
       </>
     );
@@ -1537,13 +1572,24 @@ export function Popup(): React.JSX.Element {
             </span>
           ) : undefined}
           <div className="ms-auto flex items-center gap-0.5 text-muted-foreground">
+            {/* Marked while something in the settings cannot do what it
+                says — a rule, a kind of copy or a quick slot whose prompt is
+                not there, a folder that does not read — and then it opens
+                the tab that says what. */}
             <Button
               variant="ghost"
               size="icon-xs"
-              onClick={openSettings}
-              aria-label={t.popup.openSettings}
+              className="relative"
+              onClick={() => {
+                openSettings(troubled ? "prompts" : undefined);
+              }}
+              aria-label={troubled ? t.popup.problems : t.popup.openSettings}
+              title={troubled ? t.popup.problems : undefined}
             >
               <Settings className="size-3.5" />
+              {troubled ? (
+                <span className="absolute inset-e-0.5 inset-bs-0.5 size-1.5 rounded-full bg-warning" />
+              ) : undefined}
             </Button>
             <Button
               variant="ghost"

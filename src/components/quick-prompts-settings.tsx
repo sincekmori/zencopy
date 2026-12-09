@@ -1,54 +1,50 @@
-import { emit } from "@tauri-apps/api/event";
-import { GripVertical } from "lucide-react";
-import { useEffect, useState, useCallback } from "react";
-import type { PromptInfo } from "@/lib/prompts.ts";
+import { type PromptInfo, promptMissing } from "@/lib/prompts.ts";
 import { useT } from "@/lib/i18n.tsx";
 import { createLogger } from "@/lib/log.ts";
-import { getQuickPrompts, QUICK_SLOT_COUNT, setQuickPrompts } from "@/lib/settings.ts";
-import { cn } from "@/lib/utils.ts";
+import { getQuickPrompts, QUICK_PROMPTS_CHANGED, setQuickPrompts } from "@/lib/settings.ts";
+import { useLiveValue } from "@/lib/use-tauri-event.ts";
+import { MoveArrows } from "@/components/move-arrows.tsx";
+import { ProblemNote } from "@/components/problem-note.tsx";
 import { PromptOptions } from "@/components/prompt-options.tsx";
 import { Select } from "@/components/ui/select.tsx";
 
 const log = createLogger("quick-prompts-settings");
 
-/** The popup quick slots (number keys 1–N, QUICK_SLOT_COUNT of them): drag
- *  to reorder, pick the prompt per slot. Positions are stable so the numbers
- *  a user memorizes never move on their own; assignments stay duplicate-free
- *  (choosing a prompt already in another slot swaps the two). What runs by
- *  default is the routing section's business, not this one's. `prompts` is
- *  the list the section above it shows and keeps current — one list, so a
- *  prompt added, renamed or deleted there is offered (or gone) here at once. */
+/** The slots as they are kept, for when what the list shows was not saved. */
+async function keptSlots(show: (slots: string[]) => void): Promise<void> {
+  try {
+    show(await getQuickPrompts());
+  } catch (error) {
+    log.error("loading quick prompts failed", error);
+  }
+}
+
+/** The popup quick slots (number keys 1–N, one for each pre-installed
+ *  prompt): move a prompt up or down with the arrows the tab's other lists
+ *  have, pick the prompt per slot. Positions are stable
+ *  so the numbers a user memorizes never move on their own; assignments stay
+ *  duplicate-free (choosing a prompt already in another slot swaps the two).
+ *  What runs by default is the routing section's business, not this one's.
+ *  `prompts` is the list the section above it shows and keeps current — one
+ *  list, so a prompt added or renamed there is offered here at once; one
+ *  that is deleted there gives its slot to a pre-installed prompt, which
+ *  Rust sees to and says (the slots are its to keep), and the list follows.
+ *  A slot whose prompt is not there — its folder is away, or its file gone —
+ *  does nothing in the popup, and says so here. */
 export function QuickPromptsSettings({ prompts }: { prompts: PromptInfo[] }): React.JSX.Element {
   const t = useT();
-  const [slots, setSlots] = useState<string[]>([]);
-  const [dragIndex, setDragIndex] = useState<number | undefined>(undefined);
+  const [slots, setSlots] = useLiveValue<string[]>(getQuickPrompts, QUICK_PROMPTS_CHANGED, []);
 
-  // useCallback deliberately: reload is a useEffect dependency below and must
-  // stay referentially stable even if the compiler bails out here.
-  const reload = useCallback((): void => {
-    void (async () => {
-      try {
-        setSlots(await getQuickPrompts());
-      } catch (error) {
-        log.error("loading quick prompts failed", error);
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  // Persist + broadcast so the popup's row updates live.
+  // Shown at once; Rust keeps it, and tells every window — the popup's row
+  // follows live.
   const commit = (next: string[]): void => {
     setSlots(next);
     void (async () => {
       try {
         await setQuickPrompts(next);
-        await emit("quick-prompts-changed", next);
       } catch (error) {
         log.error("saving quick prompts failed", error);
-        reload();
+        await keptSlots(setSlots);
       }
     })();
   };
@@ -65,16 +61,16 @@ export function QuickPromptsSettings({ prompts }: { prompts: PromptInfo[] }): Re
     commit(next);
   };
 
-  const move = (from: number, to: number): void => {
-    if (from === to) {
+  // Have the prompts of two slots change places: the numbers stay where
+  // they are, which is what a slot is.
+  const swap = (one: number, other: number): void => {
+    const [first, second] = [slots[one], slots[other]];
+    if (first === undefined || second === undefined) {
       return;
     }
     const next = [...slots];
-    const [moved] = next.splice(from, 1);
-    if (moved === undefined) {
-      return;
-    }
-    next.splice(to, 0, moved);
+    next[one] = second;
+    next[other] = first;
     commit(next);
   };
 
@@ -89,37 +85,15 @@ export function QuickPromptsSettings({ prompts }: { prompts: PromptInfo[] }): Re
           // Slot order IS the identity here (the number is the slot), so the
           // index key is correct, not a fallback.
           // eslint-disable-next-line react/no-array-index-key
-          <li key={index}>
-            {/* Drag lives on this generic wrapper, not the <li> — a11y rules
-                reserve DnD handlers for non-semantic elements. */}
-            <div
-              draggable
-              onDragStart={(event) => {
-                // WebKit won't start a drag without data on the transfer.
-                event.dataTransfer.setData("text/plain", String(index));
-                event.dataTransfer.effectAllowed = "move";
-                setDragIndex(index);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "move";
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragIndex !== undefined) {
-                  move(dragIndex, index);
-                }
-                setDragIndex(undefined);
-              }}
-              onDragEnd={() => {
-                setDragIndex(undefined);
-              }}
-              className={cn(
-                "flex items-center gap-2 rounded-lg border bg-background/40 p-2 transition-colors",
-                dragIndex === index && "opacity-50",
-              )}
-            >
-              <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground/50" />
+          <li key={index} className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2 rounded-lg border bg-background/40 p-2">
+              <MoveArrows
+                first={index === 0}
+                last={index === slots.length - 1}
+                onMove={(delta) => {
+                  swap(index, index + delta);
+                }}
+              />
               <kbd className="flex size-6 shrink-0 items-center justify-center rounded border bg-muted font-mono text-xs text-muted-foreground">
                 {index + 1}
               </kbd>
@@ -133,15 +107,12 @@ export function QuickPromptsSettings({ prompts }: { prompts: PromptInfo[] }): Re
                 <PromptOptions prompts={prompts} value={id} />
               </Select>
             </div>
+            {promptMissing(prompts, id) ? (
+              <ProblemNote>{t.prompts.missingPrompt}</ProblemNote>
+            ) : undefined}
           </li>
         ))}
-        {slots.length === 0 ? (
-          <li className="text-xs text-muted-foreground">
-            {Array.from({ length: QUICK_SLOT_COUNT })
-              .map(() => "…")
-              .join(" ")}
-          </li>
-        ) : undefined}
+        {slots.length === 0 ? <li className="text-xs text-muted-foreground">…</li> : undefined}
       </ul>
     </section>
   );

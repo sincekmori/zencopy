@@ -5,8 +5,8 @@
 //
 // Removes, wholesale (directories, not file lists, so the reset stays complete
 // as future versions add files):
-//   - the config dir (ai-sdk-catalog.json with API keys, prompts/ with rules.json)
-//   - the data dir (settings.json store), webview storage, and caches
+//   - the config dir (ai-sdk-catalog.json with API keys, prompts/ with zencopy.json)
+//   - the data dir (settings.json store), the copies of added repositories, webview storage, and caches
 //   - the log dir
 //   - the autostart artifact (LaunchAgent plist / autostart .desktop / registry Run values)
 //   - Linux: the copycopy GNOME Shell extension (disabled first, then deleted)

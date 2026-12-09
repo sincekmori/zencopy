@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { TextLink } from "@/components/ui/text-link.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { FIELD } from "@/components/ui/field.ts";
+import { Labelled } from "@/components/ui/labelled.tsx";
 import {
   type CatalogProblem,
   catalogProblemText,
@@ -27,7 +28,7 @@ import {
   type ProviderForms,
   withForm,
 } from "@/lib/quickstart.ts";
-import { siteUrl } from "@/lib/site.ts";
+import { openSite } from "@/lib/site.ts";
 import { useTauriEvent, useWindowOpen, WINDOW_CLOSED } from "@/lib/use-tauri-event.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -166,6 +167,8 @@ export function AiSettings(): React.JSX.Element {
     }
   }, [open]);
 
+  // Not useWindowFocus: `follow` is an Effect Event, which only an Effect may
+  // call.
   useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
@@ -367,7 +370,7 @@ export function AiSettings(): React.JSX.Element {
               onClick={() => {
                 // Our own Recipes page (copy-paste setups); it links on to the
                 // full ai-sdk-catalog schema for the rest.
-                void invoke("open_url", { url: siteUrl(locale, "recipes/") });
+                openSite(locale, "recipes/");
               }}
             >
               {t.ai.examplesLink}
@@ -436,8 +439,7 @@ export function AiSettings(): React.JSX.Element {
       ) : (
         <div className="flex flex-col gap-4">
           {selected === "openai-compatible" ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">{t.ai.baseUrl}</span>
+            <Labelled label={t.ai.baseUrl}>
               <input
                 className={FIELD}
                 value={forms[selected].baseUrl}
@@ -446,11 +448,10 @@ export function AiSettings(): React.JSX.Element {
                   editForm({ baseUrl: event.target.value });
                 }}
               />
-            </label>
+            </Labelled>
           ) : undefined}
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{t.ai.model}</span>
+          <Labelled label={t.ai.model}>
             <input
               className={FIELD}
               value={forms[selected].model}
@@ -467,10 +468,9 @@ export function AiSettings(): React.JSX.Element {
                 </option>
               ))}
             </datalist>
-          </label>
+          </Labelled>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{t.ai.apiKey}</span>
+          <Labelled label={t.ai.apiKey}>
             <input
               className={FIELD}
               type="password"
@@ -491,7 +491,7 @@ export function AiSettings(): React.JSX.Element {
                 <ExternalLink className="size-3" />
               </TextLink>
             ) : undefined}
-          </label>
+          </Labelled>
 
           <p className="text-[11px] leading-relaxed text-muted-foreground/80">{t.ai.disclosure}</p>
           {footer}

@@ -180,15 +180,12 @@ pub(crate) fn reset_usage_stats(app: tauri::AppHandle) -> Result<(), String> {
 /// yet falls back to opening the config directory.
 #[tauri::command]
 pub(crate) fn open_catalog_file(app: tauri::AppHandle) {
-    use tauri_plugin_opener::OpenerExt;
     let Some(path) = crate::config::catalog_path(&app) else {
         log::warn!("stats: config dir unavailable");
         return;
     };
     if path.exists() {
-        app.opener()
-            .reveal_item_in_dir(&path)
-            .or_log("reveal the catalog config");
+        crate::shell::reveal(&path).or_log("reveal the catalog config");
     } else {
         let dir = path.parent().expect("catalog file has a parent");
         crate::shell::open_dir(&app, dir).or_log("open the config directory");
@@ -201,26 +198,30 @@ pub(crate) fn open_catalog_file(app: tauri::AppHandle) {
 /// so the file says "as of when" by itself and repeated exports sort
 /// chronologically); date only — sub-day uniqueness is the dialog's job,
 /// and Windows forbids the colons a readable time would want.
-/// `(async)`: the blocking dialog must stay off the main thread.
-#[tauri::command(async)]
-pub(crate) fn export_usage_csv(app: tauri::AppHandle, csv: String) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
-    let file_name = format!(
-        "zencopy-cost-summary-{}.csv",
-        chrono::Local::now().format("%Y-%m-%d")
-    );
-    let Some(picked) = app
-        .dialog()
-        .file()
-        .set_file_name(&file_name)
-        .add_filter("CSV", &["csv"])
-        .blocking_save_file()
-    else {
-        return Ok(false);
+/// The dialog is `window`'s, the one that asked, and it is waited for where
+/// it holds up no other command (`off_runtime`).
+#[tauri::command]
+pub(crate) async fn export_usage_csv(
+    window: tauri::WebviewWindow,
+    csv: String,
+) -> Result<bool, String> {
+    let save = move || {
+        let file_name = format!(
+            "zencopy-cost-summary-{}.csv",
+            chrono::Local::now().format("%Y-%m-%d")
+        );
+        let Some(picked) = crate::shell::file_dialog(&window)
+            .set_file_name(&file_name)
+            .add_filter("CSV", &["csv"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = picked.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(&path, csv).map_err(|e| e.to_string())?;
+        Ok(true)
     };
-    let path = picked.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path, csv).map_err(|e| e.to_string())?;
-    Ok(true)
+    crate::off_runtime(save).await?
 }
 
 /// Open the stats folder in the system file browser — the mirror of

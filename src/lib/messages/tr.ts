@@ -67,8 +67,7 @@ export const tr: Messages = {
     userContextClear: "Temizle",
     userContextCleared: "Temizlendi",
     quickTitle: "Hızlı istemler",
-    quickHint:
-      "Açılır pencerenin 1–5 sayı tuşlarına bağladığı beş istem. Yeniden sıralamak için sürükle.",
+    quickHint: "Açılır pencerenin 1–5 sayı tuşlarına bağladığı beş istem.",
     resetTitle: "Sıfırla",
     resetHint:
       "ZenCopy'yi kurulumdan hemen sonraki duruma döndürür — ayarlar, istemler ve kullanım istatistikleri tümüyle silinir",
@@ -84,7 +83,9 @@ export const tr: Messages = {
     placeholder: "Hızlıca iki kez kopyala — çift tıklama gibi — sonuç burada görünür.",
     devVars: "Şablon değişkenleri",
     noPrompt:
-      "Bu yakalama otomatik olarak bir istem çalıştırmaz — aşağıdan birini seç veya çalıştırmak için 1–5'e bas.",
+      "Bu yakalama otomatik olarak bir istem çalıştırmaz — yukarıdan birini seç veya çalıştırmak için 1–5'e bas.",
+    promptMissing:
+      "Bu yakalama için çalışması gereken istem bulunamadı — yukarıdan birini seç veya çalıştırmak için 1–5'e bas.",
     rulesDocs: "Kurallar nasıl çalışır",
     confirmSend:
       "Bu yakalama AI sağlayıcına gönderilsin mi? Görseller ve dosyalar metinden pahalı olabilir.",
@@ -109,6 +110,7 @@ export const tr: Messages = {
     copied: "Kopyalandı",
     close: "Kapat",
     openSettings: "Ayarları aç",
+    problems: "Ayarları aç (ilgilenmen gereken bir şey var)",
     updateHint: (version) => `Güncelleme mevcut (v${version})`,
   },
   source: {
@@ -191,11 +193,29 @@ export const tr: Messages = {
     foldersHint:
       "İçindeki istemleri ve kuralları kullanmak için bir klasör ekle. Paylaşılan bir klasörde sahibinin yaptığı değişiklikler de sana ulaşır.",
     addFolder: "Klasör ekle",
+    addRepository: "Depo ekle",
+    repositoryHint:
+      "ZenCopy, Git deposunun en güncel halinin bir kopyasını tutar ve onu bir klasör olarak okur. Kopya, ZenCopy açılırken ve günde bir kez güncellenir. İçeriğini değiştirmek için depoyu değiştir. Git yüklü olmalıdır.",
+    repositoryAddress: "Depo adresi",
+    repositoryPlain: "Bu depo bir istem klasörü değil: en üst düzeyinde bir zencopy.json gerekir.",
+    updateRepository: "Şimdi güncelle",
+    repositoryStale: "Son güncelleme başarısız oldu.",
     openOwnFolder: "Kendi klasörünü aç",
     openFolder: "Klasörü aç",
     removeFolder: "Listeden çıkar",
+    folder: "Klasör",
+    ownFolder: "Kendi klasörün",
+    missingPrompt: "Bu istem bulunamadı.",
+    rulesUnread: "zencopy.json okunamıyor, bu yüzden bu klasörün kuralları kullanılmıyor.",
+    brokenFiles: (files) => `Bu dosyalar istem olarak okunamıyor: ${files}`,
     folderMissing: "Bu klasör şu anda bulunamıyor.",
+    folderPlain: "Bu klasör bir istem klasörü değil.",
+    folderUnread: "Bu klasördeki dosyalar şu anda okunamıyor.",
     folderEmpty: "Bu klasörde istem yok.",
+    makeFolderQuestion: (path) =>
+      `"${path}" henüz bir istem klasörü değil. İstem klasörü yapılsın mı? İçinde zencopy.json adlı bir dosya oluşturulacak.`,
+    makeFolder: "Oluştur",
+    folderOverlaps: (name) => `Bu klasör, zaten eklenmiş olan "${name}" ile çakışıyor.`,
     folderExists: (name) => `Bu klasör zaten "${name}" adıyla eklenmiş.`,
     folderOwn: "Bu senin kendi istem klasörün; zaten kullanılıyor.",
   },
@@ -206,11 +226,11 @@ export const tr: Messages = {
     kindImage: "Görsel",
     kindFiles: "Dosyalar",
     none: "Çalıştırma",
-    overridesTitle: "Kurallar",
-    overridesHint:
+    rulesTitle: "Kurallar",
+    rulesHint:
       "Uygulamaya, pencereye veya uzunluğa göre yönlendir — önce, yukarıdan aşağıya denetlenir.",
-    overridesDocs: "Kurallar nasıl çalışır",
-    addOverride: "Yeni kural",
+    rulesDocs: "Kurallar nasıl çalışır",
+    addRule: "Yeni kural",
     edit: "Düzenle",
     anyKind: "Hepsi",
     fieldKind: "Yakalama türü",
@@ -227,7 +247,8 @@ export const tr: Messages = {
     needsValidBounds: "En az karakter, en çok karakteri aşamaz.",
     moveUp: "Yukarı taşı",
     moveDown: "Aşağı taşı",
-    sharedTitle: (folder) => `"${folder}" klasörünün kuralları (seninkilerden sonra bakılır)`,
+    enabled: "Bu kuralı kullan",
+    folderRules: (folder) => `"${folder}" klasörünün kuralları`,
   },
   ai: {
     title: "AI",

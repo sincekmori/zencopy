@@ -99,6 +99,10 @@ export interface Messages {
     placeholder: string;
     devVars: string;
     noPrompt: string;
+    /** In place of a result: the prompt that was to run on this capture is
+     *  not there — its folder is away, or its file was moved — and nothing
+     *  runs in its place; the user picks one by hand. */
+    promptMissing: string;
     rulesDocs: string;
     confirmSend: string;
     send: string;
@@ -128,6 +132,11 @@ export interface Messages {
     /** Tooltip on the header's live month-cost readout. */
     monthCost: string;
     openSettings: string;
+    /** The settings button's name while something in the settings cannot
+     *  do what it says (a rule, a kind of copy or a quick slot whose prompt
+     *  is not there, a folder that does not read): it opens the settings
+     *  where the trouble is said. */
+    problems: string;
     /** Whisper-level footer line while an update is pending ("update
      *  available" phrasing, not restart mechanics); clicking opens About. */
     updateHint: (version: string) => string;
@@ -243,6 +252,20 @@ export interface Messages {
     foldersTitle: string;
     foldersHint: string;
     addFolder: string;
+    /** A Git repository as a folder prompts and rules are read from: the
+     *  app keeps a copy of its newest state (src-tauri/src/repositories.rs).
+     *  The button that opens the box it is added in — also the box's title
+     *  and its own button — what the box says of it, the label of its one
+     *  field, the refusal for a repository with no zencopy.json at its top,
+     *  and, on such a folder's row, the button that brings the copy up to
+     *  date now and what the row says while the last update — that button's
+     *  or the daily one — has failed (git's reason is there to hover for). */
+    addRepository: string;
+    repositoryHint: string;
+    repositoryAddress: string;
+    repositoryPlain: string;
+    updateRepository: string;
+    repositoryStale: string;
     /** Opens the user's own prompt folder in the file browser: the files to
      *  copy when setting a folder up for somebody. */
     openOwnFolder: string;
@@ -250,12 +273,39 @@ export interface Messages {
      *  reading it (the folder itself is not touched). */
     openFolder: string;
     removeFolder: string;
+    /** The field of a new prompt's and a new rule's form that says which
+     *  prompt folder it goes into, and what the user's own folder is called
+     *  among the choices. */
+    folder: string;
+    ownFolder: string;
+    /** Beside a rule, a kind of copy or a quick slot whose prompt is not
+     *  there: its folder is away, or its file was moved or deleted. */
+    missingPrompt: string;
+    /** Beside a prompt folder's rules: its zencopy.json does not read as
+     *  one, so none of its rules is looked at. */
+    rulesUnread: string;
+    /** Under a prompt folder's prompts: the files in it that set out to be
+     *  prompts and do not read as one — the argument is their names. */
+    brokenFiles: (files: string) => string;
     /** In place of an added folder's prompts: the folder is not there right
-     *  now (a drive that is away), or holds no prompt. */
+     *  now (a drive that is away), it is no prompt folder (it has no
+     *  zencopy.json), its files cannot be read right now (a sync client has
+     *  yet to fetch them, and the connection is away), or it holds no
+     *  prompt. */
     folderMissing: string;
+    folderPlain: string;
+    folderUnread: string;
     folderEmpty: string;
+    /** Asked when a picked folder is no prompt folder: whether to make it
+     *  one, which writes a zencopy.json into it — the argument is the
+     *  folder's path — and the button that says yes. */
+    makeFolderQuestion: (path: string) => string;
+    makeFolder: string;
+    /** Why a picked folder was not added: it and a folder on the list are
+     *  one inside the other — the argument is what that one is called. */
+    folderOverlaps: (name: string) => string;
     /** Why a picked folder was not added: it is listed already — the
-     *  argument is the name it goes by — or it is the user's own. */
+     *  argument is what it is called there — or it is the user's own. */
     folderExists: (name: string) => string;
     folderOwn: string;
   };
@@ -266,10 +316,10 @@ export interface Messages {
     kindImage: string;
     kindFiles: string;
     none: string;
-    overridesTitle: string;
-    overridesHint: string;
-    overridesDocs: string;
-    addOverride: string;
+    rulesTitle: string;
+    rulesHint: string;
+    rulesDocs: string;
+    addRule: string;
     /** The rule editor dialog's title when editing (its own key, not a
      *  borrow of prompts.edit, so retranslating one never mislabels the
      *  other). */
@@ -291,10 +341,13 @@ export interface Messages {
     needsValidBounds: string;
     moveUp: string;
     moveDown: string;
-    /** Caption over the rules an added folder brings, which are read and not
-     *  edited here; the argument is the folder's name. It also says where
-     *  they stand: after the user's own rules. */
-    sharedTitle: (folder: string) => string;
+    /** A rule's switch: on, a copy is looked at by the rule; off, by no
+     *  copy of the user's — the folder's file is not touched. */
+    enabled: string;
+    /** Caption over the rules of a prompt folder other than the user's own
+     *  folder itself; the argument is the name the folder's prompts are
+     *  listed under. */
+    folderRules: (folder: string) => string;
   };
   ai: {
     title: string;

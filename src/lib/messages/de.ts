@@ -67,8 +67,7 @@ export const de: Messages = {
     userContextClear: "Leeren",
     userContextCleared: "Geleert",
     quickTitle: "Schnell-Prompts",
-    quickHint:
-      "Die fünf Prompts, die das Popup den Zifferntasten 1–5 zuordnet. Zum Umsortieren ziehen.",
+    quickHint: "Die fünf Prompts, die das Popup den Zifferntasten 1–5 zuordnet.",
     resetTitle: "Zurücksetzen",
     resetHint:
       "Versetzt ZenCopy in den Zustand direkt nach der Installation — Einstellungen, Prompts und Nutzungsstatistik werden alle gelöscht",
@@ -85,7 +84,9 @@ export const de: Messages = {
       "Zweimal schnell kopieren — wie ein Doppelklick — und das Ergebnis erscheint hier.",
     devVars: "Template-Variablen",
     noPrompt:
-      "Für diese Erfassung läuft kein Prompt automatisch — wähle unten einen aus oder drücke 1–5, um ihn auszuführen.",
+      "Für diese Erfassung läuft kein Prompt automatisch — wähle oben einen aus oder drücke 1–5, um ihn auszuführen.",
+    promptMissing:
+      "Der Prompt, der für diese Erfassung laufen sollte, ist nicht zu finden — wähle oben einen aus oder drücke 1–5, um ihn auszuführen.",
     rulesDocs: "So funktionieren Regeln",
     confirmSend:
       "Diese Erfassung an deinen KI-Anbieter senden? Bilder und Dateien können mehr kosten als Text.",
@@ -111,6 +112,7 @@ export const de: Messages = {
     copied: "Kopiert",
     close: "Schließen",
     openSettings: "Einstellungen öffnen",
+    problems: "Einstellungen öffnen (etwas braucht deine Aufmerksamkeit)",
     updateHint: (version) => `Update verfügbar (v${version})`,
   },
   source: {
@@ -194,11 +196,32 @@ export const de: Messages = {
     foldersHint:
       "Füge einen Ordner hinzu, um die Prompts und Regeln darin zu nutzen. Bei einem geteilten Ordner kommen auch die Änderungen seines Besitzers bei dir an.",
     addFolder: "Ordner hinzufügen",
+    addRepository: "Repository hinzufügen",
+    repositoryHint:
+      "ZenCopy hält eine Kopie des neuesten Stands des Git-Repositorys und liest sie als Ordner. Die Kopie wird beim Start von ZenCopy und einmal täglich aktualisiert. Änderungen nimmst du im Repository selbst vor. Git muss installiert sein.",
+    repositoryAddress: "Adresse des Repositorys",
+    repositoryPlain:
+      "Dieses Repository ist kein Prompt-Ordner: Auf oberster Ebene fehlt eine zencopy.json.",
+    updateRepository: "Jetzt aktualisieren",
+    repositoryStale: "Die letzte Aktualisierung ist fehlgeschlagen.",
     openOwnFolder: "Eigenen Ordner öffnen",
     openFolder: "Ordner öffnen",
     removeFolder: "Aus der Liste entfernen",
+    folder: "Ordner",
+    ownFolder: "Eigener Ordner",
+    missingPrompt: "Dieser Prompt ist nicht zu finden.",
+    rulesUnread:
+      "zencopy.json lässt sich nicht lesen, daher werden die Regeln dieses Ordners nicht verwendet.",
+    brokenFiles: (files) => `Diese Dateien lassen sich nicht als Prompts lesen: ${files}`,
     folderMissing: "Dieser Ordner ist gerade nicht auffindbar.",
+    folderPlain: "Dieser Ordner ist kein Prompt-Ordner.",
+    folderUnread: "Die Dateien dieses Ordners lassen sich gerade nicht lesen.",
     folderEmpty: "In diesem Ordner sind keine Prompts.",
+    makeFolderQuestion: (path) =>
+      `„${path}“ ist noch kein Prompt-Ordner. Soll er einer werden? Darin wird eine Datei namens zencopy.json angelegt.`,
+    makeFolder: "Anlegen",
+    folderOverlaps: (name) =>
+      `Dieser Ordner überschneidet sich mit „${name}“, der bereits hinzugefügt ist.`,
     folderExists: (name) => `Dieser Ordner ist bereits als „${name}“ hinzugefügt.`,
     folderOwn: "Das ist dein eigener Prompt-Ordner — er wird bereits verwendet.",
   },
@@ -209,11 +232,10 @@ export const de: Messages = {
     kindImage: "Bild",
     kindFiles: "Dateien",
     none: "Nicht ausführen",
-    overridesTitle: "Regeln",
-    overridesHint:
-      "Nach App, Fenster oder Länge routen — werden zuerst geprüft, von oben nach unten.",
-    overridesDocs: "So funktionieren Regeln",
-    addOverride: "Neue Regel",
+    rulesTitle: "Regeln",
+    rulesHint: "Nach App, Fenster oder Länge routen — werden zuerst geprüft, von oben nach unten.",
+    rulesDocs: "So funktionieren Regeln",
+    addRule: "Neue Regel",
     edit: "Bearbeiten",
     anyKind: "Alle",
     fieldKind: "Erfassungstyp",
@@ -231,7 +253,8 @@ export const de: Messages = {
     needsValidBounds: "Min. Zeichen darf Max. Zeichen nicht überschreiten.",
     moveUp: "Nach oben",
     moveDown: "Nach unten",
-    sharedTitle: (folder) => `Regeln aus „${folder}“ (nach deinen geprüft)`,
+    enabled: "Diese Regel verwenden",
+    folderRules: (folder) => `Regeln aus „${folder}“`,
   },
   ai: {
     title: "KI",

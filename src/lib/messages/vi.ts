@@ -66,7 +66,7 @@ export const vi: Messages = {
     userContextClear: "Xóa",
     userContextCleared: "Đã xóa",
     quickTitle: "Prompt nhanh",
-    quickHint: "Năm prompt mà cửa sổ nổi gán cho các phím số 1–5. Kéo để sắp xếp lại.",
+    quickHint: "Năm prompt mà cửa sổ nổi gán cho các phím số 1–5.",
     resetTitle: "Đặt lại",
     resetHint:
       "Đưa ZenCopy về trạng thái ngay sau khi cài đặt — cài đặt, prompt và thống kê sử dụng đều bị xóa hết",
@@ -82,7 +82,9 @@ export const vi: Messages = {
     placeholder: "Sao chép hai lần thật nhanh — như nhấp đúp chuột — và kết quả sẽ hiện ở đây.",
     devVars: "Biến mẫu",
     noPrompt:
-      "Nội dung này không tự động chạy prompt nào — hãy chọn một prompt bên dưới hoặc nhấn 1–5 để chạy.",
+      "Nội dung này không tự động chạy prompt nào — hãy chọn một prompt bên trên hoặc nhấn 1–5 để chạy.",
+    promptMissing:
+      "Không tìm thấy prompt lẽ ra phải chạy cho nội dung này — hãy chọn một prompt bên trên hoặc nhấn 1–5 để chạy.",
     rulesDocs: "Cách quy tắc hoạt động",
     confirmSend:
       "Gửi nội dung này đến nhà cung cấp AI của bạn? Hình ảnh và tệp có thể tốn kém hơn văn bản.",
@@ -107,6 +109,7 @@ export const vi: Messages = {
     copied: "Đã sao chép",
     close: "Đóng",
     openSettings: "Mở cài đặt",
+    problems: "Mở cài đặt (có mục cần bạn xem lại)",
     updateHint: (version) => `Có bản cập nhật (v${version})`,
   },
   source: {
@@ -187,11 +190,30 @@ export const vi: Messages = {
     foldersHint:
       "Thêm một thư mục để dùng các prompt và quy tắc trong đó. Với thư mục được chia sẻ, thay đổi của chủ thư mục cũng đến được với bạn.",
     addFolder: "Thêm thư mục",
+    addRepository: "Thêm kho lưu trữ",
+    repositoryHint:
+      "ZenCopy giữ một bản sao trạng thái mới nhất của kho lưu trữ Git và đọc nó như một thư mục. Bản sao được cập nhật khi ZenCopy khởi động và mỗi ngày một lần. Để thay đổi nội dung, hãy thay đổi kho lưu trữ. Cần cài đặt Git.",
+    repositoryAddress: "Địa chỉ kho lưu trữ",
+    repositoryPlain:
+      "Kho lưu trữ này không phải là thư mục prompt: cần có zencopy.json ở cấp cao nhất.",
+    updateRepository: "Cập nhật ngay",
+    repositoryStale: "Lần cập nhật gần nhất đã thất bại.",
     openOwnFolder: "Mở thư mục của bạn",
     openFolder: "Mở thư mục",
     removeFolder: "Bỏ khỏi danh sách",
+    folder: "Thư mục",
+    ownFolder: "Thư mục của bạn",
+    missingPrompt: "Không tìm thấy prompt này.",
+    rulesUnread: "Không đọc được zencopy.json nên các quy tắc của thư mục này không được dùng.",
+    brokenFiles: (files) => `Không đọc được các tệp này như prompt: ${files}`,
     folderMissing: "Hiện không tìm thấy thư mục này.",
+    folderPlain: "Thư mục này không phải là thư mục prompt.",
+    folderUnread: "Hiện không đọc được các tệp trong thư mục này.",
     folderEmpty: "Thư mục này không có prompt nào.",
+    makeFolderQuestion: (path) =>
+      `"${path}" chưa phải là thư mục prompt. Biến nó thành thư mục prompt? Một tệp tên zencopy.json sẽ được tạo trong đó.`,
+    makeFolder: "Tạo",
+    folderOverlaps: (name) => `Thư mục này trùng với "${name}", vốn đã được thêm.`,
     folderExists: (name) => `Thư mục này đã được thêm với tên "${name}".`,
     folderOwn: "Đây là thư mục prompt của chính bạn; thư mục này đã được dùng sẵn.",
   },
@@ -202,11 +224,10 @@ export const vi: Messages = {
     kindImage: "Hình ảnh",
     kindFiles: "Tệp",
     none: "Không chạy",
-    overridesTitle: "Quy tắc",
-    overridesHint:
-      "Phân nhánh theo ứng dụng, cửa sổ hoặc độ dài — được kiểm tra trước, từ trên xuống.",
-    overridesDocs: "Cách quy tắc hoạt động",
-    addOverride: "Quy tắc mới",
+    rulesTitle: "Quy tắc",
+    rulesHint: "Phân nhánh theo ứng dụng, cửa sổ hoặc độ dài — được kiểm tra trước, từ trên xuống.",
+    rulesDocs: "Cách quy tắc hoạt động",
+    addRule: "Quy tắc mới",
     edit: "Sửa",
     anyKind: "Bất kỳ",
     fieldKind: "Loại nội dung",
@@ -224,7 +245,8 @@ export const vi: Messages = {
     needsValidBounds: "Số ký tự tối thiểu không được vượt quá tối đa.",
     moveUp: "Lên",
     moveDown: "Xuống",
-    sharedTitle: (folder) => `Quy tắc từ "${folder}" (được xét sau quy tắc của bạn)`,
+    enabled: "Dùng quy tắc này",
+    folderRules: (folder) => `Quy tắc từ "${folder}"`,
   },
   ai: {
     title: "AI",

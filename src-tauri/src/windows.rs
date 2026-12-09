@@ -485,10 +485,21 @@ pub(crate) fn conceal_window(window: &tauri::Window) {
     }
 }
 
-/// Open (and focus) the settings window. Invoked from the popup's settings icon.
+/// The event the settings window hears when it is opened for one of its
+/// tabs (mirrored in src/components/settings.tsx; pinned by a ts_mirror test
+/// in lib.rs).
+pub(crate) const SETTINGS_TAB: &str = "settings-tab";
+
+/// Open (and focus) the settings window — on `tab`, where the popup asks for
+/// one: its settings icon opens the window as it was left, and the same icon
+/// marked for a problem opens the tab that says what the problem is.
 #[tauri::command]
-pub(crate) fn open_settings(app: tauri::AppHandle) {
+pub(crate) fn open_settings(app: tauri::AppHandle, tab: Option<String>) {
     reveal_window(&app, "settings");
+    if let Some(tab) = tab {
+        app.emit_to("settings", SETTINGS_TAB, tab)
+            .or_log("emit settings-tab");
+    }
 }
 
 #[cfg(test)]

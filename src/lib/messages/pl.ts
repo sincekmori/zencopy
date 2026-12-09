@@ -67,8 +67,7 @@ export const pl: Messages = {
     userContextClear: "Wyczyść",
     userContextCleared: "Wyczyszczono",
     quickTitle: "Szybkie prompty",
-    quickHint:
-      "Pięć promptów przypisanych w okienku do klawiszy 1–5. Przeciągnij, aby zmienić kolejność.",
+    quickHint: "Pięć promptów przypisanych w okienku do klawiszy 1–5.",
     resetTitle: "Reset",
     resetHint:
       "Przywraca ZenCopy do stanu tuż po instalacji — ustawienia, prompty i statystyki użycia zostają w całości usunięte",
@@ -84,7 +83,9 @@ export const pl: Messages = {
     placeholder: "Skopiuj dwa razy, szybko — jak podwójne kliknięcie — a wynik pojawi się tutaj.",
     devVars: "Zmienne szablonu",
     noPrompt:
-      "To przechwycenie nie uruchamia promptu automatycznie — wybierz jeden poniżej albo naciśnij 1–5, aby go uruchomić.",
+      "To przechwycenie nie uruchamia promptu automatycznie — wybierz jeden powyżej albo naciśnij 1–5, aby go uruchomić.",
+    promptMissing:
+      "Nie można znaleźć promptu, który miał zostać uruchomiony dla tego przechwycenia — wybierz jeden powyżej albo naciśnij 1–5, aby go uruchomić.",
     rulesDocs: "Jak działają reguły",
     confirmSend:
       "Wysłać to przechwycenie do twojego dostawcy AI? Obrazy i pliki mogą kosztować więcej niż tekst.",
@@ -109,6 +110,7 @@ export const pl: Messages = {
     copied: "Skopiowano",
     close: "Zamknij",
     openSettings: "Otwórz ustawienia",
+    problems: "Otwórz ustawienia (coś wymaga uwagi)",
     updateHint: (version) => `Dostępna aktualizacja (v${version})`,
   },
   source: {
@@ -191,11 +193,30 @@ export const pl: Messages = {
     foldersHint:
       "Dodaj folder, aby korzystać z zawartych w nim promptów i reguł. W przypadku folderu udostępnionego docierają do ciebie także zmiany jego właściciela.",
     addFolder: "Dodaj folder",
+    addRepository: "Dodaj repozytorium",
+    repositoryHint:
+      "ZenCopy przechowuje kopię najnowszego stanu repozytorium Git i odczytuje ją jak folder. Kopia jest aktualizowana przy uruchomieniu ZenCopy i raz dziennie. Aby zmienić jej zawartość, zmień repozytorium. Git musi być zainstalowany.",
+    repositoryAddress: "Adres repozytorium",
+    repositoryPlain:
+      "To repozytorium nie jest folderem promptów: na najwyższym poziomie potrzebny jest plik zencopy.json.",
+    updateRepository: "Aktualizuj teraz",
+    repositoryStale: "Ostatnia aktualizacja się nie powiodła.",
     openOwnFolder: "Otwórz własny folder",
     openFolder: "Otwórz folder",
     removeFolder: "Usuń z listy",
+    folder: "Folder",
+    ownFolder: "Własny folder",
+    missingPrompt: "Nie można znaleźć tego promptu.",
+    rulesUnread: "Nie można odczytać pliku zencopy.json, więc reguły tego folderu nie są używane.",
+    brokenFiles: (files) => `Tych plików nie można odczytać jako promptów: ${files}`,
     folderMissing: "Tego folderu nie można teraz znaleźć.",
+    folderPlain: "Ten folder nie jest folderem promptów.",
+    folderUnread: "Plików z tego folderu nie można teraz odczytać.",
     folderEmpty: "W tym folderze nie ma promptów.",
+    makeFolderQuestion: (path) =>
+      `„${path}” nie jest jeszcze folderem promptów. Zrobić z niego taki folder? Zostanie w nim utworzony plik o nazwie zencopy.json.`,
+    makeFolder: "Utwórz",
+    folderOverlaps: (name) => `Ten folder pokrywa się z folderem „${name}”, który jest już dodany.`,
     folderExists: (name) => `Ten folder jest już dodany jako „${name}”.`,
     folderOwn: "To twój własny folder promptów — jest już używany.",
   },
@@ -206,11 +227,10 @@ export const pl: Messages = {
     kindImage: "Obraz",
     kindFiles: "Pliki",
     none: "Nie uruchamiaj",
-    overridesTitle: "Reguły",
-    overridesHint:
-      "Kieruj według aplikacji, okna lub długości — sprawdzane najpierw, od góry do dołu.",
-    overridesDocs: "Jak działają reguły",
-    addOverride: "Nowa reguła",
+    rulesTitle: "Reguły",
+    rulesHint: "Kieruj według aplikacji, okna lub długości — sprawdzane najpierw, od góry do dołu.",
+    rulesDocs: "Jak działają reguły",
+    addRule: "Nowa reguła",
     edit: "Edytuj",
     anyKind: "Dowolny",
     fieldKind: "Typ przechwycenia",
@@ -227,7 +247,8 @@ export const pl: Messages = {
     needsValidBounds: "Minimalna liczba znaków nie może przekraczać maksymalnej.",
     moveUp: "W górę",
     moveDown: "W dół",
-    sharedTitle: (folder) => `Reguły z „${folder}” (sprawdzane po twoich)`,
+    enabled: "Używaj tej reguły",
+    folderRules: (folder) => `Reguły z „${folder}”`,
   },
   ai: {
     title: "AI",

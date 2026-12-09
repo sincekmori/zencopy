@@ -230,7 +230,7 @@ const metaLiquid = new Liquid({
 async function builtinExamples(): Promise<{ label: string; instructions: string }[]> {
   try {
     const prompts = await listPrompts();
-    return prompts.filter((prompt) => prompt.origin === "builtin");
+    return prompts.filter((prompt) => prompt.dir === null);
   } catch (error) {
     log.warn("reading built-in prompts for draft examples failed", error);
     return [];

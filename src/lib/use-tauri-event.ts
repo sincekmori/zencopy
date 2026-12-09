@@ -33,6 +33,34 @@ export function useTauriEvent<T>(event: string, handler: (payload: T) => void): 
 }
 
 /**
+ * Hear this window gain and lose focus, for the component's lifetime — with
+ * the care useTauriEvent takes: the subscription is torn down even when the
+ * component unmounts before it resolves, and the handler is the latest
+ * closure without a re-subscribe.
+ */
+export function useWindowFocus(handler: (focused: boolean) => void): void {
+  const onFocus = useEffectEvent(handler);
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      const un = await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+        onFocus(focused);
+      });
+      if (cancelled) {
+        un();
+      } else {
+        unlisten = un;
+      }
+    })();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+}
+
+/**
  * A value loaded once (a settings read) and then kept live by a broadcast
  * event carrying the new value. Returns [value, setValue] like useState, so a
  * window that also *writes* the setting can reflect its own change instantly.

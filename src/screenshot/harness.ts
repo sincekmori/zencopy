@@ -46,12 +46,13 @@
  *               shared folder on it.
  *
  *  Mock data is the real thing where the dev server can reach it: the
- *  pre-installed prompts and default rules come from src-tauri/, not copies.
+ *  pre-installed prompts and each kind's default come from src-tauri/, not copies.
  */
 
-import rulesRaw from "../../src-tauri/prompts/rules.json?raw";
+import kindsRaw from "../../src-tauri/prompts/kinds.json?raw";
 import promptsRs from "../../src-tauri/src/prompts.rs?raw";
 import { version } from "../../package.json";
+import type { FolderRoot, PromptInfo, PromptsTab } from "../lib/prompts.ts";
 import type { HarnessGlobal, Replay } from "./harness-global.ts";
 import type { ModelCall } from "./model-call.ts";
 
@@ -102,7 +103,7 @@ const BUILTIN_IDS = [...promptsRs.matchAll(/builtin!\("(zencopy-[a-z]+)"\)/gu)].
  *  app's order. The frontmatter dialect (plain `key: value` plus `|-`
  *  blocks) mirrors the parser in src-tauri/src/prompts.rs — that file owns
  *  the format; keep in step. */
-function builtinPrompts(): Record<string, unknown>[] {
+function builtinPrompts(): PromptInfo[] {
   const sources = import.meta.glob("/src-tauri/prompts/*.md", {
     query: "?raw",
     import: "default",
@@ -111,7 +112,7 @@ function builtinPrompts(): Record<string, unknown>[] {
   return BUILTIN_IDS.map((id) => parsePrompt(id, sources[`/src-tauri/prompts/${id}.md`] ?? ""));
 }
 
-function parsePrompt(id: string, raw: string): Record<string, unknown> {
+function parsePrompt(id: string, raw: string): PromptInfo {
   const [, front = "", ...rest] = raw.split("---\n");
   const fields: Record<string, string> = {};
   let block: string | undefined;
@@ -133,16 +134,11 @@ function parsePrompt(id: string, raw: string): Record<string, unknown> {
     // `default` (Prompt::role and Prompt::roles in prompts.rs).
     role: id,
     roles: [id, "default"],
-    origin: "builtin",
     folder: null,
+    dir: null,
+    path: id,
+    fixed: true,
   };
-}
-
-/** The default rules, from the real rules.json. */
-function defaultRules(): Record<string, unknown> {
-  const parsed = JSON.parse(rulesRaw) as Record<string, unknown>;
-  const { overrides = [], ...byKind } = parsed;
-  return { by_kind: byKind, overrides };
 }
 
 // ---- The driver global ---------------------------------------------------
@@ -313,14 +309,87 @@ function emit(event: string, payload: unknown): number {
 }
 harness.emit = emit;
 
-/** Handlers by command — only what the app actually invokes; an unhandled
- *  command warns below and is noted for the driver, which is the signal to
- *  extend this map. */
+/** Where the mock says the user's own prompt folder is. */
+const OWN_FOLDER = "/config/prompts";
+
 /** The prompt folders the driver seeded as added (see HarnessGlobal). */
 function addedFolders(): NonNullable<HarnessGlobal["folders"]> {
   return harness.folders ?? [];
 }
 
+/** Every prompt the mock lists: the pre-installed ones, then those of the
+ *  folders a driver seeded, each known by where its file is. */
+function allPrompts(): PromptInfo[] {
+  return [
+    ...builtinPrompts(),
+    ...addedFolders().flatMap((folder) =>
+      folder.prompts.map((prompt) => ({
+        ...prompt,
+        id: `${folder.path}/${prompt.path}`,
+        role: null,
+        roles: ["default"],
+        folder: folder.title,
+        dir: folder.path,
+        fixed: folder.repository !== undefined,
+      })),
+    ),
+  ];
+}
+
+/** The folders prompt folders are looked for in, as the mock has them: the
+ *  user's own, which holds nothing here, then the added ones, each a prompt
+ *  folder — with its rules — unless it is not there to be one. A rule's
+ *  prompt is one of its folder's, or a pre-installed one; any other name is
+ *  a prompt that is not there. */
+function folderRoots(): FolderRoot[] {
+  return [
+    {
+      path: OWN_FOLDER,
+      title: null,
+      repository: null,
+      stale: null,
+      state: "ready",
+      folders: [
+        { dir: OWN_FOLDER, name: null, fixed: false, rules: [], problem: null, broken: [] },
+      ],
+    },
+    ...addedFolders().map((folder) => {
+      const idOf = (name: string): string | null => {
+        if (BUILTIN_IDS.includes(name)) {
+          return name;
+        }
+        const own = folder.prompts.some((prompt) => prompt.path === name);
+        return own ? `${folder.path}/${name}` : null;
+      };
+      const listed = folder.state !== "away" && folder.state !== "plain";
+      const itself = {
+        dir: folder.path,
+        name: folder.title,
+        fixed: folder.repository !== undefined,
+        rules: folder.rules.map((rule) => ({
+          when: rule.when,
+          prompt: rule.prompt,
+          id: idOf(rule.prompt),
+          on: rule.on ?? true,
+        })),
+        problem: folder.problem ?? null,
+        broken: folder.broken ?? [],
+      };
+      return {
+        path: folder.path,
+        title: folder.title,
+        repository: folder.repository ?? null,
+        stale: folder.stale ?? null,
+        state: folder.state,
+        folders: listed ? [itself] : [],
+      };
+    }),
+  ];
+}
+
+/** Handlers by command — only what the app actually invokes; an unhandled
+ *  command warns below and is noted for the driver, which is the signal to
+ *  extend this map. */
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "plugin:store|load": () => 1,
   "plugin:store|get": (args) => {
@@ -371,41 +440,50 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "plugin:updater|check": () => null,
   // The trigger's last word on itself: nothing to report — it works.
   trigger_status: () => null,
-  // The pre-installed prompts and the default rules, and what the folders a
-  // driver seeded add to each: their prompts after the built-ins, their rules
-  // beside the user's (none here).
-  list_prompts_ui: () => [
-    ...builtinPrompts(),
-    ...addedFolders().flatMap((folder) =>
-      folder.prompts.map((prompt) => ({
-        ...prompt,
-        role: null,
-        roles: ["default"],
-        origin: "shared",
-        folder: folder.name,
-      })),
-    ),
-  ],
-  get_rules_ui: () => ({
-    ...defaultRules(),
-    shared: addedFolders()
-      .filter((folder) => folder.rules.length > 0)
-      .map((folder) => ({ folder: folder.name, overrides: folder.rules })),
+  // What the popup lists, and what the settings window's prompts tab does:
+  // the prompts, the prompt each kind of copy runs out of the box (from the
+  // real kinds.json), and the folders.
+  list_prompts_ui: allPrompts,
+  prompts_tab: (): PromptsTab => ({
+    prompts: allPrompts(),
+    kinds: JSON.parse(kindsRaw) as PromptsTab["kinds"],
+    roots: folderRoots(),
   }),
-  list_prompt_folders: () =>
-    addedFolders().map(({ name, path, available }) => ({ name, path, available })),
+  // The quick slots, as the store mock has them — a scenario may seed them —
+  // or out of the box: one for each pre-installed prompt.
+  get_quick_prompts: () => storeData["quickPrompts"] ?? BUILTIN_IDS,
   // The buttons of the folder list: there is no picker to choose in and no
   // file browser to open here; taking a folder off the list and moving it one
   // place are just that.
   add_prompt_folder: () => null,
+  // A repository is added without a network to copy it over: its copy is
+  // there at once, empty, and called what was typed — how Rust names one is
+  // Rust's to know.
+  add_prompt_repository: (args) => {
+    const repository = args["address"] as string;
+    harness.folders = [
+      ...addedFolders(),
+      {
+        path: `/repositories/${repository}`,
+        title: repository,
+        repository,
+        state: "ready",
+        prompts: [],
+        rules: [],
+      },
+    ];
+    return null;
+  },
+  update_prompt_repository: () => null,
+  make_prompt_folder_at: () => null,
   open_prompt_folder: () => null,
   remove_prompt_folder: (args) => {
-    harness.folders = addedFolders().filter((folder) => folder.name !== args["name"]);
+    harness.folders = addedFolders().filter((folder) => folder.path !== args["path"]);
     return null;
   },
   move_prompt_folder: (args) => {
     const folders = [...addedFolders()];
-    const at = folders.findIndex((folder) => folder.name === args["name"]);
+    const at = folders.findIndex((folder) => folder.path === args["path"]);
     const to = args["up"] === true ? at - 1 : at + 1;
     const moved = folders[at];
     const other = folders[to];

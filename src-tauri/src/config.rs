@@ -4,13 +4,18 @@ use crate::OrLog;
 use std::path::Path;
 use tauri::Manager;
 
-/// Where user config files (ai-sdk-catalog.json, and prompts/ with the user's
-/// prompts and their rules.json) are read from: the per-user app config dir,
-/// in dev and release alike — one predictable location (logged at startup).
-/// Defaults for rules and prompts are embedded in the binary, so this dir
-/// only ever *overrides*.
+/// Where user config files (ai-sdk-catalog.json, and prompts/ — the user's
+/// own prompt folder, with its zencopy.json) are read from: the per-user app
+/// config dir, in dev and release alike — one predictable location (logged
+/// at startup). The pre-installed prompts are embedded in the binary, so
+/// this dir only ever adds to them.
 pub(crate) fn config_base(handle: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     handle.path().app_config_dir().ok()
+}
+
+/// The config dir (`config_base`), for what cannot go on without it.
+pub(crate) fn config_dir(handle: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    config_base(handle).ok_or_else(|| "config dir unavailable".to_string())
 }
 
 /// The tauri-plugin-store file; the frontend reads the same file via its own
@@ -42,6 +47,29 @@ pub(crate) fn store_set(
     let store = handle.store(STORE_FILE).map_err(|e| e.to_string())?;
     store.set(key, value);
     store.save().map_err(|e| e.to_string())
+}
+
+/// Change one setting in the settings store: what the store holds under
+/// `key`, as `read` makes of it, is `change`d and — where it is other than
+/// it was — put back as `write` says, and saved (`store_set`). One change at
+/// a time: the next waits for this one, whichever threads the two come from,
+/// so that neither is made from what the other is about to replace.
+pub(crate) fn store_edit<T: Clone + PartialEq>(
+    handle: &tauri::AppHandle,
+    key: &str,
+    read: impl FnOnce(Option<serde_json::Value>) -> T,
+    write: impl FnOnce(&T) -> Result<serde_json::Value, String>,
+    change: impl FnOnce(&mut T),
+) -> Result<(), String> {
+    static EDITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _editing = crate::lock(&EDITING);
+    let was = read(store_value(handle, key));
+    let mut now = was.clone();
+    change(&mut now);
+    if now == was {
+        return Ok(());
+    }
+    store_set(handle, key, write(&now)?)
 }
 
 /// Write a config file, making the folders that lead to it on the way: the
@@ -110,6 +138,9 @@ pub(crate) fn catalog_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf>
 /// not a file list, so the reset stays complete as future versions add or
 /// rename files. The log dir is deliberately spared, also where it sits inside
 /// the data dir (Linux): a reset should still be diagnosable afterwards.
+/// The copies of added repositories go too. They lie in the data dir, except
+/// on Windows, where they are in the local one beside the logs and the
+/// webview's own profile — which is in use, so there the copies are named.
 /// Every window is then reloaded in place — NOT the
 /// app relaunched: a relaunch detaches a dev app from its dev server (vite
 /// dies with the original process, leaving every window white), and the live
@@ -135,11 +166,14 @@ pub(crate) fn reset_all_settings(app: tauri::AppHandle) -> Result<(), String> {
         }
     }
     let logs = app.path().app_log_dir().ok();
-    let config = config_base(&app).ok_or_else(|| "config dir unavailable".to_string())?;
+    let config = config_dir(&app)?;
     remove_dir_sparing(&config, logs.as_deref())?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     if data != config {
         remove_dir_sparing(&data, logs.as_deref())?;
+    }
+    if let Some(copies) = crate::repositories::copies(&app) {
+        remove_dir_sparing(&copies, None)?;
     }
     for (_, window) in app.webview_windows() {
         window
@@ -153,7 +187,7 @@ pub(crate) fn reset_all_settings(app: tauri::AppHandle) -> Result<(), String> {
 /// Delete `dir` and all it holds — except `spared`, when that lies inside:
 /// then everything around it goes, and the directories leading to it stay.
 /// A `dir` that is not there is already deleted.
-fn remove_dir_sparing(dir: &Path, spared: Option<&Path>) -> Result<(), String> {
+pub(crate) fn remove_dir_sparing(dir: &Path, spared: Option<&Path>) -> Result<(), String> {
     let failed = |error: std::io::Error| format!("{}: {error}", dir.display());
     let Some(spared) = spared.filter(|spared| spared.starts_with(dir)) else {
         return match std::fs::remove_dir_all(dir) {
@@ -197,8 +231,7 @@ pub(crate) fn read_catalog(app: tauri::AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub(crate) fn write_catalog(app: tauri::AppHandle, json: String) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
-    let dir = config_base(&app).ok_or_else(|| "config dir unavailable".to_string())?;
-    write_file(&dir.join(CATALOG_FILE), &json)
+    write_file(&config_dir(&app)?.join(CATALOG_FILE), &json)
 }
 
 /// A directory of its own for a test to write in: under the system's temp

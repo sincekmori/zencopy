@@ -1,5 +1,5 @@
 //! Handing things to the OS shell: URLs to the default browser, folders to
-//! the system file browser.
+//! the system file browser, and the system's file dialogs.
 
 use crate::OrLog;
 use std::path::Path;
@@ -24,12 +24,32 @@ pub(crate) fn open_url(app: tauri::AppHandle, url: String) {
     }
 }
 
+/// A file dialog that is `window`'s: the system keeps it in front of that
+/// window and holds the window still until the dialog is answered. One that
+/// is nobody's leaves the window to be clicked on behind it on Windows — the
+/// button that opened it too, which opens a second one. On macOS the dialog
+/// then comes as a sheet of the window (rfd's `beginSheetModalForWindow`).
+pub(crate) fn file_dialog(
+    window: &tauri::WebviewWindow,
+) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    use tauri_plugin_dialog::DialogExt;
+
+    window.dialog().file().set_parent(window)
+}
+
 /// Show a folder in the system file browser.
 pub(crate) fn open_dir(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+/// Show a file in the system file browser, in its folder: a download's own
+/// confirmation, and a pointer at a file that is not to be opened with
+/// whatever claims its extension.
+pub(crate) fn reveal(file: &Path) -> Result<(), String> {
+    tauri_plugin_opener::reveal_item_in_dir(file).map_err(|e| e.to_string())
 }
 
 /// Show a folder of the app's own in the system file browser. It is created

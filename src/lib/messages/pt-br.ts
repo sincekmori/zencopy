@@ -67,8 +67,7 @@ export const ptBR: Messages = {
     userContextClear: "Limpar",
     userContextCleared: "Limpo",
     quickTitle: "Prompts rápidos",
-    quickHint:
-      "Os cinco prompts que o popup vincula às teclas numéricas 1–5. Arraste para reordenar.",
+    quickHint: "Os cinco prompts que o popup vincula às teclas numéricas 1–5.",
     resetTitle: "Redefinir",
     resetHint:
       "Retorna o ZenCopy ao estado recém-instalado — configurações, prompts e estatísticas de uso são todos excluídos",
@@ -84,7 +83,9 @@ export const ptBR: Messages = {
     placeholder: "Copie duas vezes, rápido — como um clique duplo — e o resultado aparece aqui.",
     devVars: "Variáveis de template",
     noPrompt:
-      "Esta captura não executa nenhum prompt automaticamente — escolha um abaixo ou pressione 1–5 para executá-lo.",
+      "Esta captura não executa nenhum prompt automaticamente — escolha um acima ou pressione 1–5 para executá-lo.",
+    promptMissing:
+      "O prompt que esta captura deveria executar não foi encontrado — escolha um acima ou pressione 1–5 para executá-lo.",
     rulesDocs: "Como funcionam as regras",
     confirmSend:
       "Enviar esta captura ao seu provedor de IA? Imagens e arquivos podem custar mais que texto.",
@@ -109,6 +110,7 @@ export const ptBR: Messages = {
     copied: "Copiado",
     close: "Fechar",
     openSettings: "Abrir configurações",
+    problems: "Abrir configurações (há algo que precisa de atenção)",
     updateHint: (version) => `Atualização disponível (v${version})`,
   },
   source: {
@@ -190,11 +192,30 @@ export const ptBR: Messages = {
     foldersHint:
       "Adicione uma pasta para usar os prompts e as regras que ela contém. Com uma pasta compartilhada, as alterações do dono também chegam até você.",
     addFolder: "Adicionar pasta",
+    addRepository: "Adicionar repositório",
+    repositoryHint:
+      "O ZenCopy mantém uma cópia do estado mais recente do repositório Git e a lê como uma pasta. A cópia é atualizada quando o ZenCopy inicia e uma vez por dia. Para mudar o conteúdo, altere o repositório. O Git precisa estar instalado.",
+    repositoryAddress: "Endereço do repositório",
+    repositoryPlain:
+      "Este repositório não é uma pasta de prompts: ele precisa de um zencopy.json no nível superior.",
+    updateRepository: "Atualizar agora",
+    repositoryStale: "A última atualização falhou.",
     openOwnFolder: "Abrir sua pasta",
     openFolder: "Abrir pasta",
     removeFolder: "Remover da lista",
+    folder: "Pasta",
+    ownFolder: "Sua pasta",
+    missingPrompt: "Este prompt não foi encontrado.",
+    rulesUnread: "Não é possível ler o zencopy.json, então as regras desta pasta não são usadas.",
+    brokenFiles: (files) => `Estes arquivos não podem ser lidos como prompts: ${files}`,
     folderMissing: "Esta pasta não foi encontrada no momento.",
+    folderPlain: "Esta pasta não é uma pasta de prompts.",
+    folderUnread: "Os arquivos desta pasta não podem ser lidos no momento.",
     folderEmpty: "Nenhum prompt nesta pasta.",
+    makeFolderQuestion: (path) =>
+      `"${path}" ainda não é uma pasta de prompts. Transformá-la em uma? Um arquivo chamado zencopy.json será criado nela.`,
+    makeFolder: "Criar",
+    folderOverlaps: (name) => `Esta pasta se sobrepõe a "${name}", que já foi adicionada.`,
     folderExists: (name) => `Esta pasta já foi adicionada como "${name}".`,
     folderOwn: "Esta é a sua própria pasta de prompts; ela já está em uso.",
   },
@@ -205,11 +226,11 @@ export const ptBR: Messages = {
     kindImage: "Imagem",
     kindFiles: "Arquivos",
     none: "Não executar",
-    overridesTitle: "Regras",
-    overridesHint:
+    rulesTitle: "Regras",
+    rulesHint:
       "Roteie por aplicativo, janela ou tamanho — verificadas primeiro, de cima para baixo.",
-    overridesDocs: "Como funcionam as regras",
-    addOverride: "Nova regra",
+    rulesDocs: "Como funcionam as regras",
+    addRule: "Nova regra",
     edit: "Editar",
     anyKind: "Qualquer",
     fieldKind: "Tipo de captura",
@@ -227,7 +248,8 @@ export const ptBR: Messages = {
     needsValidBounds: "O mínimo de caracteres não pode exceder o máximo.",
     moveUp: "Mover para cima",
     moveDown: "Mover para baixo",
-    sharedTitle: (folder) => `Regras de "${folder}" (verificadas depois das suas)`,
+    enabled: "Usar esta regra",
+    folderRules: (folder) => `Regras de "${folder}"`,
   },
   ai: {
     title: "IA",

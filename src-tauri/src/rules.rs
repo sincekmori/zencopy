@@ -1,22 +1,26 @@
-//! Rules: which prompt handles a capture — the flat kind map, the
-//! override rules (yours, then those of the folders you added), and the
+//! Rules: which prompt handles a capture. A prompt folder's rules are in its
+//! `zencopy.json` and run its own prompts; which of them you have turned
+//! off, and the prompt each kind of copy runs when no rule matches, are
+//! yours to say, and kept in the settings. Here are all three, and the
 //! commands the settings rules section calls.
 
 use crate::capture::capture_text;
-use crate::config::write_file;
-use crate::folders::{Folder, folders, own_folder};
-use crate::prompts::{Prompt, is_reserved_id};
+use crate::config::{store_edit, store_value, write_file};
+use crate::folders::{Disk, FOLDER_FILE, OnDisk, folder_file, text_in};
+use crate::library::{self, FolderRead, RootRead, Seen, prompt_folder, prompt_folders};
+use crate::prompts::{self, Home, Prompt, is_builtin_name, is_reserved_name};
 use crate::warn_once;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
-/// A rules override's `when` condition. Every present field must match (AND).
-/// String fields support `*` wildcards and match case-sensitively — except
+/// A rule's `when` condition. Every present field must match (AND). String
+/// fields support `*` wildcards and match case-sensitively — except
 /// `file_name`, which matches case-insensitively (file systems mostly do, and
 /// `*.pdf` should catch `Scan.PDF`). Field names mirror the template variables
-/// (e.g. `app_name`). Serialized for the settings UI and back into
-/// rules.json, so absent fields must stay absent.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// (e.g. `app_name`). Serialized for the settings UI and back into a
+/// `zencopy.json`, so absent fields must stay absent.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct WhenCondition {
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<String>,
@@ -38,183 +42,331 @@ pub(crate) struct WhenCondition {
     max_chars: Option<usize>,
 }
 
-/// A higher-priority rules rule: if `when` matches the capture, use `prompt`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Override {
+/// A rule, as a `zencopy.json` has it and as the settings window edits it:
+/// if `when` matches the capture, `prompt` runs. The prompt is named by its
+/// path in the rule's own prompt folder (`mail/reply`), or, a pre-installed
+/// one, by its name (`zencopy-translate`): a rule can run nothing that is
+/// anywhere else, so a folder reads the same wherever it is. A rule has no
+/// name and its place in the file is its owner's to change, so it is known
+/// by what it says: two rules are one when they say the same.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Rule {
     when: WhenCondition,
     prompt: String,
 }
 
-/// The rules a folder you added brings: its `overrides`, each one's prompt
-/// by its full id.
+/// A rule as it was read, and as the settings window lists it: what its
+/// `zencopy.json` says; what the app knows the prompt it names by, if that
+/// prompt is there — one of the rule's own prompt folder, or a pre-installed
+/// one; and whether it is on — a rule you turned off is looked at by no
+/// copy.
 #[derive(Clone, serde::Serialize)]
-pub(crate) struct SharedRules {
-    folder: String,
-    overrides: Vec<Override>,
+pub(crate) struct ReadRule {
+    #[serde(flatten)]
+    rule: Rule,
+    id: Option<String>,
+    on: bool,
 }
 
-/// Rules: a flat `kind` → prompt map (the intuitive base) plus an optional,
-/// higher-priority `overrides` list, evaluated first (first match wins) —
-/// yours, then each added folder's, the folders in the order of their list in
-/// the settings window. The kind map is yours alone: a folder
-/// you add can say when its prompts run, never what runs otherwise.
-/// Serialized as it stands for the settings UI (`get_rules_ui`): the kind map
-/// and your overrides to edit, the added folders' to read.
-#[derive(Clone, serde::Serialize)]
+/// The rules of one prompt folder as they were read, in the file's order —
+/// or why its `zencopy.json` gives none, where it is there and does not read
+/// as one: then no copy is looked at by any rule of the folder.
+#[derive(serde::Serialize)]
+pub(crate) struct FolderRules {
+    rules: Vec<ReadRule>,
+    problem: Option<String>,
+}
+
+/// What decides which prompt a copy runs: the rules of the prompt folders,
+/// looked at in order (the first one that is on and matches wins) — those
+/// of your own folder, then every other prompt folder's, the folders in the
+/// order of their list in the settings window — and then the prompt its
+/// kind of copy runs (`by_kind`: a kind that is not there runs nothing).
 pub(crate) struct RulesConfig {
     by_kind: HashMap<String, String>,
-    overrides: Vec<Override>,
-    shared: Vec<SharedRules>,
+    /// Every prompt folder that was read, in the order of `prompt_folders`.
+    folders: Vec<FolderRules>,
 }
 
-/// A folder's rules.json as a JSON object: `Ok(None)` when there is no file
-/// (or an empty one), `Err` with what is wrong with it when there is one
-/// that cannot be read as an object — a hand-edited file with a stray comma,
-/// say. A UTF-8 byte-order mark, which some editors put first, is not part
-/// of the JSON.
-fn read_rules_object(
-    path: &std::path::Path,
-) -> Result<Option<serde_json::Map<String, serde_json::Value>>, String> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("cannot be read ({error})")),
-    };
+/// A `zencopy.json`, as the JSON object it is.
+type RulesObject = serde_json::Map<String, serde_json::Value>;
+
+/// The key of a `zencopy.json` that holds the folder's rules.
+const RULES_KEY: &str = "rules";
+
+/// A `zencopy.json`'s text as a JSON object: `Ok(None)` for an empty one,
+/// `Err` with what is wrong with it for one that cannot be read as an object
+/// — a hand-edited file with a stray comma, say. A UTF-8 byte-order mark,
+/// which some editors put first, is not part of the JSON.
+fn rules_object_in(text: &str) -> Result<Option<RulesObject>, String> {
     let text = text.trim_start_matches('\u{feff}');
     if text.trim().is_empty() {
         return Ok(None);
     }
-    parse_rules_object(text).map(Some)
-}
-
-fn parse_rules_object(text: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
     match serde_json::from_str(text) {
-        Ok(serde_json::Value::Object(object)) => Ok(object),
+        Ok(serde_json::Value::Object(object)) => Ok(Some(object)),
         Ok(_) => Err("is not a JSON object".to_string()),
         Err(error) => Err(format!("is not valid JSON ({error})")),
     }
 }
 
-/// The rules a rules object holds — its kind map (top-level `kind: prompt`)
-/// and its `overrides` — with each prompt under the id `full_id` makes of the
-/// name the file gives it. An override that is not a valid rule is dropped
-/// alone; the rest of the list stands. `file` is what a trace calls the file.
-fn rules_of(
-    object: &serde_json::Map<String, serde_json::Value>,
-    file: &str,
-    full_id: impl Fn(&str) -> String,
-) -> (HashMap<String, String>, Vec<Override>) {
-    // A rule naming a kind that doesn't exist (a typo, or a leftover from a
-    // removed kind) can never fire — silent config decay deserves a trace.
-    let known = |kind: &str| {
-        if !RULE_KINDS.contains(&kind) {
-            warn_once(format!(
-                "{file}: \"{kind}\" is no kind of copy, never matched"
-            ));
+/// The rules the text of the `zencopy.json` at `file` holds, as they are
+/// written — what the library keeps of the file: `Ok(None)` for an empty
+/// file, `Err` with why for one that does not read as rules. An entry that
+/// is not a valid rule is dropped alone, with a trace; the rest of the list
+/// stands.
+pub(crate) fn rules_in(text: &str, file: &Path) -> Result<Option<Vec<Rule>>, String> {
+    let Some(object) = rules_object_in(text)? else {
+        return Ok(None);
+    };
+    let Some(value) = object.get(RULES_KEY) else {
+        return Ok(Some(Vec::new()));
+    };
+    let entries = value
+        .as_array()
+        .ok_or_else(|| format!("has \"{RULES_KEY}\" that is not a list"))?;
+    let file = file.display();
+    let mut rules = Vec::new();
+    for (index, entry) in entries.iter().enumerate() {
+        match Rule::deserialize(entry) {
+            Ok(rule) => {
+                // A rule naming a kind that doesn't exist (a typo, or a
+                // leftover from a removed kind) can never fire — silent
+                // config decay deserves a trace.
+                if let Some(kind) = rule.when.kind.as_deref()
+                    && !RULE_KINDS.contains(&kind)
+                {
+                    warn_once(format!(
+                        "{file}: \"{kind}\" is no kind of copy, never matched"
+                    ));
+                }
+                rules.push(rule);
+            }
+            Err(error) => warn_once(format!(
+                "{file}: rule {} is not a valid rule ({error}), ignored",
+                index + 1
+            )),
+        }
+    }
+    Ok(Some(rules))
+}
+
+/// The capture kinds there are (mirrors `SourcePreview::kind`).
+pub(crate) const RULE_KINDS: [&str; 3] = ["text", "image", "files"];
+
+/// The prompt each kind of copy runs out of the box: kinds.json, beside the
+/// pre-installed prompts it names.
+const DEFAULT_KINDS: &str = include_str!("../prompts/kinds.json");
+
+/// The embedded defaults, parsed once — they are a compile-time constant.
+pub(crate) static DEFAULT_BY_KIND: std::sync::LazyLock<HashMap<String, String>> =
+    std::sync::LazyLock::new(|| serde_json::from_str(DEFAULT_KINDS).unwrap_or_default());
+
+/// The settings key of the prompt you chose for each kind of copy: the kind,
+/// and what the app knows the prompt by — or `null` for a kind that is to
+/// run nothing. A kind that is not there runs its default. This is yours and
+/// not a prompt folder's: a folder says when its prompts run, never what
+/// runs otherwise.
+const KINDS_KEY: &str = "kindPrompts";
+
+/// What the settings store says of the kinds (see `KINDS_KEY`).
+type KindChoices = HashMap<String, Option<String>>;
+
+/// The choices the settings store holds. What is said of no kind of copy
+/// there is, and a value that is neither a prompt nor `null`, says nothing,
+/// with a trace.
+fn choices_from(stored: Option<serde_json::Value>) -> KindChoices {
+    let Some(serde_json::Value::Object(object)) = stored else {
+        return KindChoices::new();
+    };
+    let mut choices = KindChoices::new();
+    for (kind, choice) in object {
+        let choice = match choice {
+            _ if !RULE_KINDS.contains(&kind.as_str()) => {
+                warn_once(format!("settings: \"{kind}\" is no kind of copy, ignored"));
+                continue;
+            }
+            serde_json::Value::String(prompt) => Some(prompt),
+            serde_json::Value::Null => None,
+            other => {
+                warn_once(format!(
+                    "settings: \"{kind}\" runs {other}, which is no prompt, ignored"
+                ));
+                continue;
+            }
+        };
+        choices.insert(kind, choice);
+    }
+    choices
+}
+
+/// The prompt you chose for each kind of copy.
+pub(crate) fn kind_choices(handle: &tauri::AppHandle) -> KindChoices {
+    choices_from(store_value(handle, KINDS_KEY))
+}
+
+/// Change the prompt you chose for each kind of copy, in the settings store.
+fn edit_choices(
+    handle: &tauri::AppHandle,
+    change: impl FnOnce(&mut KindChoices),
+) -> Result<(), String> {
+    let stored = |choices: &KindChoices| serde_json::to_value(choices).map_err(|e| e.to_string());
+    store_edit(handle, KINDS_KEY, choices_from, stored, change)
+}
+
+/// The prompt each kind of copy runs: the default, unless `choices` says
+/// another, or none.
+pub(crate) fn by_kind(choices: &KindChoices) -> HashMap<String, String> {
+    let mut by_kind = DEFAULT_BY_KIND.clone();
+    for (kind, choice) in choices {
+        match choice {
+            Some(prompt) => by_kind.insert(kind.clone(), prompt.clone()),
+            None => by_kind.remove(kind),
+        };
+    }
+    by_kind
+}
+
+/// The settings key of the rules you turned off: a list of them, each the
+/// prompt folder it is of and the rule as that folder's `zencopy.json` has
+/// it — which is what a rule is known by, so one that its owner rewrites is
+/// another rule, and on. This is yours and not the folder's — you turn off
+/// what you have no use for, and everybody else who added the folder goes
+/// on as they were.
+const OFF_KEY: &str = "rulesOff";
+
+/// A rule you turned off (see `OFF_KEY`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct OffRule {
+    folder: PathBuf,
+    #[serde(flatten)]
+    rule: Rule,
+}
+
+/// The rules the settings store says are off. An entry that is no rule of a
+/// folder is passed over, with a trace.
+fn off_from(stored: Option<serde_json::Value>) -> Vec<OffRule> {
+    let Some(serde_json::Value::Array(entries)) = stored else {
+        return Vec::new();
+    };
+    let mut off = Vec::new();
+    for entry in entries {
+        match OffRule::deserialize(&entry) {
+            Ok(rule) => off.push(rule),
+            Err(error) => warn_once(format!(
+                "settings: {entry} is no rule to turn off ({error}), ignored"
+            )),
+        }
+    }
+    off
+}
+
+/// The rules you turned off.
+pub(crate) fn rules_off(handle: &tauri::AppHandle) -> Vec<OffRule> {
+    off_from(store_value(handle, OFF_KEY))
+}
+
+/// Change the list of the rules you turned off, in the settings store.
+fn edit_off(
+    handle: &tauri::AppHandle,
+    change: impl FnOnce(&mut Vec<OffRule>),
+) -> Result<(), String> {
+    let stored = |off: &Vec<OffRule>| serde_json::to_value(off).map_err(|e| e.to_string());
+    store_edit(handle, OFF_KEY, off_from, stored, change)
+}
+
+/// The rules of `folder`, a prompt folder found in `read`, as they were
+/// read — each with the prompt it runs, and off where `off` says so. A rule
+/// runs a prompt of its own prompt folder — one of the folder's own files,
+/// and none of a prompt folder inside it, which is another folder — or a
+/// pre-installed one; any other name runs nothing, and the rule says so
+/// (`ReadRule::id`). A `zencopy.json` that does not read as rules brings
+/// none, and the folder says why, with a trace.
+pub(crate) fn rules_in_folder(
+    read: &RootRead,
+    folder: &FolderRead,
+    off: &[OffRule],
+) -> FolderRules {
+    let rules = match &folder.rules {
+        Ok(rules) => rules,
+        Err(reason) => {
+            let file = folder_file(&folder.dir);
+            warn_once(format!("{} {reason}, not read", file.display()));
+            return FolderRules {
+                rules: Vec::new(),
+                problem: Some(reason.clone()),
+            };
         }
     };
-    let mut by_kind = HashMap::new();
-    let mut overrides = Vec::new();
-    for (key, value) in object {
-        if key != "overrides" {
-            if let Some(prompt) = value.as_str() {
-                known(key);
-                by_kind.insert(key.clone(), full_id(prompt));
-            }
-            continue;
-        }
-        let Some(entries) = value.as_array() else {
-            warn_once(format!("{file}: \"overrides\" is not a list, ignored"));
-            continue;
-        };
-        for (index, entry) in entries.iter().enumerate() {
-            match Override::deserialize(entry) {
-                Ok(rule) => {
-                    if let Some(kind) = &rule.when.kind {
-                        known(kind);
-                    }
-                    overrides.push(Override {
-                        prompt: full_id(&rule.prompt),
-                        ..rule
-                    });
-                }
-                Err(error) => warn_once(format!(
-                    "{file}: override {} is not a valid rule ({error}), ignored",
-                    index + 1
-                )),
-            }
-        }
+    let own = |name: &str| {
+        let holds =
+            |file: &library::FileRead| file.path == name && matches!(file.held, Ok(Some(_)));
+        folder.files.iter().any(holds)
+    };
+    let read_rule = |rule: &Rule| ReadRule {
+        id: match is_reserved_name(&rule.prompt) {
+            true => is_builtin_name(&rule.prompt).then(|| rule.prompt.clone()),
+            false => own(&rule.prompt).then(|| read.id_of(folder, &rule.prompt)),
+        },
+        on: !off
+            .iter()
+            .any(|off| off.folder == folder.dir && off.rule == *rule),
+        rule: rule.clone(),
+    };
+    FolderRules {
+        rules: rules.iter().map(read_rule).collect(),
+        problem: None,
     }
-    (by_kind, overrides)
 }
 
-/// What a folder's rules.json says, or `None` when the folder has none — no
-/// file, or one that does not read as rules, which leaves a trace. A rule
-/// names a prompt the way its folder knows it (`Folder::id_of`), or a
-/// pre-installed one by its reserved name, which means the same in every
-/// folder; so a rules.json reads the same wherever its folder is added and
-/// under whatever name, and here each name becomes the prompt's full id.
-fn folder_rules(folder: &Folder) -> Option<(HashMap<String, String>, Vec<Override>)> {
-    let path = folder.rules_path();
-    let file = path.display().to_string();
-    let object = read_rules_object(&path).unwrap_or_else(|reason| {
-        warn_once(format!("{file} {reason}, not read"));
-        None
-    })?;
-    Some(rules_of(&object, &file, |name| {
-        if is_reserved_id(name) {
-            name.to_string()
-        } else {
-            folder.id_of(name)
-        }
-    }))
-}
-
-/// The default rules: the rules.json beside the pre-installed prompts.
-const DEFAULT_RULES: &str = include_str!("../prompts/rules.json");
-
-/// The embedded default rules, parsed once — it is a compile-time constant.
-pub(crate) static DEFAULT_ROUTING: std::sync::LazyLock<RulesConfig> =
-    std::sync::LazyLock::new(|| {
-        let object = parse_rules_object(DEFAULT_RULES).unwrap_or_default();
-        let (by_kind, overrides) = rules_of(&object, "the default rules", str::to_string);
-        RulesConfig {
-            by_kind,
-            overrides,
-            shared: Vec::new(),
-        }
-    });
-
-/// The rules, read now (see `read_rules`).
-pub(crate) fn load_rules(handle: &tauri::AppHandle) -> RulesConfig {
-    read_rules(&folders(handle))
-}
-
-/// The rules of the folders. Yours stand in for the embedded default, whole,
-/// if your folder has a rules.json that reads as one — a missing or broken
-/// file can't disable rules, the default stands. An added folder brings its
-/// overrides and nothing else: what its file says of the capture kinds is not
-/// read, since which prompt runs when no rule matches is each user's to
-/// choose.
-pub(crate) fn read_rules(folders: &[Folder]) -> RulesConfig {
-    let mut rules = DEFAULT_ROUTING.clone();
-    for folder in folders {
-        let Some((by_kind, overrides)) = folder_rules(folder) else {
-            continue;
-        };
-        match folder.name() {
-            None => {
-                rules.by_kind = by_kind;
-                rules.overrides = overrides;
-            }
-            Some(name) if !overrides.is_empty() => rules.shared.push(SharedRules {
-                folder: name.to_string(),
-                overrides,
-            }),
-            Some(_) => {}
-        }
+/// The rules of the prompt folders and the prompt each kind of copy runs
+/// (see `rules_in_folder` and `by_kind`).
+pub(crate) fn read_rules(
+    roots: &[RootRead],
+    choices: &KindChoices,
+    off: &[OffRule],
+) -> RulesConfig {
+    let folders = prompt_folders(roots).map(|(read, folder)| rules_in_folder(read, folder, off));
+    RulesConfig {
+        by_kind: by_kind(choices),
+        folders: folders.collect(),
     }
-    rules
+}
+
+/// How many things cannot do what they say, as far as the folders are known
+/// right now: a rule that is on whose prompt is not there; a kind of copy or
+/// a quick slot (`slots`) whose prompt is not there; a `zencopy.json` that
+/// cannot be read, whose rules no copy is looked at by; and a folder prompt
+/// folders are looked for in that is none. The popup marks its settings
+/// button for these, and the settings window says which they are, row by
+/// row. What nothing asks for — a prompt file that does not read as one —
+/// is the settings window's alone to say.
+fn count_problems(
+    roots: &[RootRead],
+    rules: &RulesConfig,
+    prompts: &[Prompt],
+    slots: &[String],
+) -> usize {
+    let ruled = rules.folders.iter().flat_map(|folder| &folder.rules);
+    let unruly = ruled.filter(|rule| rule.on && rule.id.is_none());
+    let asked = rules.by_kind.values().chain(slots);
+    let gone = asked.filter(|id| prompts::known(prompts, id).is_none());
+    let unread = rules
+        .folders
+        .iter()
+        .filter(|folder| folder.problem.is_some());
+    let plain = roots.iter().filter(|read| read.state == Seen::Plain);
+    unruly.count() + gone.count() + unread.count() + plain.count()
+}
+
+/// `count_problems`, with the quick slots as the settings store has them.
+pub(crate) fn problems(
+    handle: &tauri::AppHandle,
+    roots: &[RootRead],
+    rules: &RulesConfig,
+    prompts: &[Prompt],
+) -> usize {
+    count_problems(roots, rules, prompts, &prompts::quick_slots(handle))
 }
 
 /// Case-sensitive glob match where `*` matches any (possibly empty) run.
@@ -262,7 +414,7 @@ fn all_file_names_match(pattern: &str, paths: &[String]) -> bool {
         })
 }
 
-/// Whether an override's `when` matches the capture (all present fields, AND).
+/// Whether a rule's `when` matches the capture (all present fields, AND).
 /// `chars` counts the copied text's characters, for a rule that asks.
 fn when_matches(
     when: &WhenCondition,
@@ -316,94 +468,179 @@ fn when_matches(
     true
 }
 
-/// Resolve which prompt handles a capture of `kind`: a matching override
-/// (first wins — yours, then each added folder's) takes priority over the 1:1
-/// kind map. A rule whose prompt is not there is passed over, and a kind
-/// whose prompt is not there runs the pre-installed default: a prompt of an
-/// added folder comes and goes with the folder — its drive, its owner's
-/// edits — and a copy must not dead-end on that.
+/// What a copy comes to.
+pub(crate) enum Resolved<'a> {
+    Run(&'a Prompt),
+    /// Nothing is set to run for this kind of copy.
+    Nothing,
+    /// What was to run is not there — the prompt of the rule that matches,
+    /// or the one this kind of copy runs: its folder is away, its file was
+    /// moved, or it has not been read yet. Nothing runs in its place: the
+    /// copy went to a prompt of your choosing, and another would be sent the
+    /// copied content on instructions nobody chose for it.
+    Missing,
+}
+
+/// Resolve which prompt handles a capture of `kind`: the first rule that is
+/// on and matches decides — your own folder's, then every other prompt
+/// folder's — and where none does, the prompt this kind of copy runs.
 pub(crate) fn resolve_prompt<'a>(
     rules: &RulesConfig,
     prompts: &'a [Prompt],
     event: &copycopy::CaptureEvent,
     kind: &str,
-) -> Option<&'a Prompt> {
-    let find = |id: &str| prompts.iter().find(|prompt| prompt.id == id);
+) -> Resolved<'a> {
     // Counted once at most, however many rules ask: a copy can be long.
     let length = std::cell::OnceCell::new();
     let chars = || *length.get_or_init(|| capture_text(event).chars().count());
-    let shared = rules.shared.iter().flat_map(|folder| &folder.overrides);
-    for rule in rules.overrides.iter().chain(shared) {
-        if when_matches(&rule.when, event, kind, &chars)
-            && let Some(prompt) = find(&rule.prompt)
-        {
-            return Some(prompt);
-        }
-    }
-    let id = rules.by_kind.get(kind)?;
-    find(id).or_else(|| {
-        warn_once(format!(
-            "rules: '{kind}' names the prompt '{id}', which is not there; running the default"
-        ));
-        find(DEFAULT_ROUTING.by_kind.get(kind)?)
-    })
-}
-
-/// Remove every reference to `id` from a rules JSON object, for a prompt
-/// deleted in the settings window: kind mappings that pointed at it return
-/// to the embedded default, and override rules that ran it are dropped — so
-/// the lists there are not left with rows for nothing. The defaults only
-/// name built-ins — which cannot be deleted — so this never reintroduces a
-/// dangling id.
-pub(crate) fn purge_prompt_from_rules_object(
-    object: &mut serde_json::Map<String, serde_json::Value>,
-    id: &str,
-) {
-    let stale: Vec<String> = object
+    let matching = rules
+        .folders
         .iter()
-        .filter(|(key, value)| *key != "overrides" && value.as_str() == Some(id))
-        .map(|(key, _)| key.clone())
-        .collect();
-    for kind in stale {
-        match DEFAULT_ROUTING.by_kind.get(&kind) {
-            Some(fallback) => {
-                object.insert(kind, serde_json::json!(fallback));
-            }
-            None => {
-                object.remove(&kind);
-            }
+        .flat_map(|folder| &folder.rules)
+        .find(|rule| rule.on && when_matches(&rule.rule.when, event, kind, &chars));
+    let (asked, id) = match matching {
+        Some(rule) => (&rule.rule.prompt, rule.id.as_ref()),
+        None => match rules.by_kind.get(kind) {
+            Some(id) => (id, Some(id)),
+            None => return Resolved::Nothing,
+        },
+    };
+    match id.and_then(|id| prompts::known(prompts, id)) {
+        Some(prompt) => Resolved::Run(prompt),
+        None => {
+            warn_once(format!(
+                "rules: a copy was to run the prompt '{asked}', which is not there; nothing ran"
+            ));
+            Resolved::Missing
         }
-    }
-    if let Some(rules) = object.get_mut("overrides").and_then(|v| v.as_array_mut()) {
-        rules.retain(|rule| rule.get("prompt").and_then(|v| v.as_str()) != Some(id));
     }
 }
 
-/// The capture kinds there are (mirrors `SourcePreview::kind`).
-pub(crate) const RULE_KINDS: [&str; 3] = ["text", "image", "files"];
+/// The `zencopy.json` at `path`, read now, for an edit of it: `Ok(None)`
+/// when there is no file (or an empty one), `Err` for one that is no object.
+fn read_rules_object(path: &Path) -> Result<Option<RulesObject>, String> {
+    match OnDisk.read(path) {
+        Ok(bytes) => rules_object_in(&text_in(bytes)?),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("cannot be read ({error})")),
+    }
+}
 
-/// Read-modify-write your rules.json — the one in your own prompt folder —
-/// as a JSON object (seeded from the embedded default when none exists).
-/// Everything the mutation doesn't touch is preserved verbatim — and a file
+/// Read-modify-write the `zencopy.json` of the prompt folder at `folder`:
+/// the file as it is on the disk right now, never as some window last saw
+/// it, since it may be somebody's who shares it and has changed it since.
+/// Everything the change doesn't touch is preserved verbatim — and a file
 /// that cannot be read as an object is left alone, the edit refused: writing
-/// over it would throw away what its author wrote.
-pub(crate) fn edit_rules_json(
-    app: &tauri::AppHandle,
-    mutate: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+/// over it would throw away what its author wrote. An edit that changes
+/// nothing writes nothing, for the same reason.
+fn edit_rules_json(
+    folder: &Path,
+    change: impl FnOnce(&mut RulesObject) -> Result<(), String>,
 ) -> Result<(), String> {
-    let path = own_folder(app)?.rules_path();
-    let read = read_rules_object(&path).map_err(|reason| format!("rules.json {reason}"))?;
-    let mut object = match read {
-        Some(object) => object,
-        None => parse_rules_object(DEFAULT_RULES)?,
-    };
-    mutate(&mut object);
+    let path = folder_file(folder);
+    let read = read_rules_object(&path).map_err(|reason| format!("{FOLDER_FILE} {reason}"))?;
+    let was = read.unwrap_or_default();
+    let mut object = was.clone();
+    change(&mut object)?;
+    if object == was {
+        return Ok(());
+    }
     let text = serde_json::to_string_pretty(&object).map_err(|e| e.to_string())?;
     write_file(&path, &text)
 }
 
-/// Route captures of `kind` to prompt `id` (`None` clears the mapping) — the
-/// settings window's rules section.
+/// The entries of a `zencopy.json`'s rules, to change in place — the list
+/// is made where the file has none yet. One that is no list is not the
+/// app's to replace.
+fn entries_of(object: &mut RulesObject) -> Result<&mut Vec<serde_json::Value>, String> {
+    object
+        .entry(RULES_KEY)
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+        .as_array_mut()
+        .ok_or_else(|| format!("{FOLDER_FILE} has \"{RULES_KEY}\" that is not a list"))
+}
+
+/// Where among `entries` each rule is that the app reads — an entry that is
+/// no valid rule is nobody's to move or to change from a window, and stays
+/// where its author put it — with the rule.
+fn rules_among(entries: &[serde_json::Value]) -> Vec<(usize, Rule)> {
+    let read = |(at, entry)| Some((at, Rule::deserialize(entry).ok()?));
+    entries.iter().enumerate().filter_map(read).collect()
+}
+
+/// Where the rule that says what `rule` says is among those the app reads
+/// of a file (`rules_among`): which of them it is. One that is not there is
+/// a rule its owner has changed or removed since the window listed it.
+fn place_of(rules: &[(usize, Rule)], rule: &Rule) -> Result<usize, String> {
+    rules
+        .iter()
+        .position(|(_, known)| known == rule)
+        .ok_or_else(|| "the rule is no longer in the folder's file".to_string())
+}
+
+/// Make the entry that says what `was` says the entry `now` — or remove it,
+/// where there is none to put in its place.
+fn change_entry(
+    entries: &mut Vec<serde_json::Value>,
+    was: &Rule,
+    now: Option<serde_json::Value>,
+) -> Result<(), String> {
+    let rules = rules_among(entries);
+    let at = rules[place_of(&rules, was)?].0;
+    match now {
+        Some(now) => entries[at] = now,
+        None => {
+            entries.remove(at);
+        }
+    }
+    Ok(())
+}
+
+/// Move the entry that says what `rule` says one place up or down among the
+/// rules the app reads, if there is a place to move to: it trades places
+/// with the rule next to it, and what lies between the two stays where it
+/// is.
+fn move_entry(entries: &mut [serde_json::Value], rule: &Rule, up: bool) -> Result<(), String> {
+    let rules = rules_among(entries);
+    let at = place_of(&rules, rule)?;
+    let to = if up { at.checked_sub(1) } else { Some(at + 1) };
+    if let Some((to, _)) = to.and_then(|to| rules.get(to)) {
+        entries.swap(rules[at].0, *to);
+    }
+    Ok(())
+}
+
+/// Remove the rules that run the prompt its folder knows as `path` from a
+/// `zencopy.json`.
+fn drop_rules_of(object: &mut RulesObject, path: &str) {
+    if let Some(rules) = object.get_mut(RULES_KEY).and_then(|v| v.as_array_mut()) {
+        rules.retain(|rule| rule.get("prompt").and_then(|v| v.as_str()) != Some(path));
+    }
+}
+
+/// Take back what was said about a prompt that is being deleted — the one
+/// the app knows as `id`, at `home`: the rules of its prompt folder that ran
+/// it go, with what was said of them; a kind of copy that was to run it runs
+/// its default again; and a quick slot that held it holds another
+/// (`prompts::unslot`). So the lists in the settings window are not left
+/// with rows for nothing, and neither a copy nor a number key stops on a
+/// prompt that was deleted on purpose.
+pub(crate) fn forget_prompt(app: &tauri::AppHandle, id: &str, home: &Home) -> Result<(), String> {
+    edit_rules_json(&home.folder, |object| {
+        drop_rules_of(object, &home.path);
+        Ok(())
+    })?;
+    edit_off(app, |off| {
+        off.retain(|off| off.folder != home.folder || off.rule.prompt != home.path);
+    })?;
+    edit_choices(app, |choices| {
+        choices.retain(|_, choice| choice.as_deref() != Some(id));
+    })?;
+    prompts::unslot(app, id)
+}
+
+/// Have captures of `kind` run the prompt the app knows as `id` when no
+/// rule matches (`None` for nothing) — the settings window's rules section.
 #[tauri::command]
 pub(crate) fn set_kind_prompt(
     app: tauri::AppHandle,
@@ -413,97 +650,277 @@ pub(crate) fn set_kind_prompt(
     if !RULE_KINDS.contains(&kind.as_str()) {
         return Err(format!("unknown capture kind: {kind:?}"));
     }
-    edit_rules_json(&app, |object| match &id {
-        Some(id) => {
-            object.insert(kind.clone(), serde_json::json!(id));
-        }
-        None => {
-            object.remove(&kind);
-        }
-    })?;
-    match id {
-        Some(id) => log::info!("rules: '{kind}' now routes to prompt '{id}'"),
-        None => log::info!("rules: '{kind}' now has no prompt"),
+    match &id {
+        Some(id) => log::info!("rules: '{kind}' now runs the prompt '{id}'"),
+        None => log::info!("rules: '{kind}' now runs no prompt"),
     }
-    Ok(())
+    edit_choices(&app, |choices| {
+        choices.insert(kind, id);
+    })
 }
 
-/// Replace the overrides list in your rules.json — the settings window's
-/// rule editor. The flat kind → prompt map is preserved; the list order is
-/// the priority (first match wins).
-#[tauri::command]
-pub(crate) fn set_overrides(app: tauri::AppHandle, overrides: Vec<Override>) -> Result<(), String> {
-    let count = overrides.len();
-    let value = serde_json::to_value(&overrides).map_err(|e| e.to_string())?;
-    edit_rules_json(&app, |object| {
-        object.insert("overrides".to_string(), value);
-    })?;
-    log::info!("rules: {count} override rule(s) saved");
-    Ok(())
+/// Change the rules of the prompt folder at `folder`, which is one the app
+/// has read — nothing is written anywhere else on a window's word, nor in a
+/// repository's copy (`prompt_folder`). What a window asks for is one rule's
+/// worth (see `edit_rules_json`): the list it shows may be minutes old.
+fn edit_rules(
+    app: &tauri::AppHandle,
+    folder: &str,
+    change: impl FnOnce(&mut Vec<serde_json::Value>) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    let roots = library::current(app);
+    let (_, known) = prompt_folder(&roots, Path::new(folder))?;
+    edit_rules_json(&known.dir, |object| change(entries_of(object)?))?;
+    Ok(known.dir.clone())
 }
 
-/// The effective rules as shown in the settings UI: the flat kind → prompt
-/// map, your ordered overrides list, and — to read, not to edit — the
-/// overrides each added folder brings, in the order they are looked at.
-/// `(async)`, like every command that reads the folders: one on a drive slow
-/// to answer must not hold up the main thread.
+/// Add a rule to the prompt folder at `folder`, last: a copy is looked at
+/// by it after the folder's other rules. A folder that may only be read
+/// refuses the write, and that is the answer. `(async)`, like every command
+/// that asks about the folders.
 #[tauri::command(async)]
-pub(crate) fn get_rules_ui(app: tauri::AppHandle) -> RulesConfig {
-    load_rules(&app)
+pub(crate) fn add_rule(app: tauri::AppHandle, folder: String, rule: Rule) -> Result<(), String> {
+    let entry = serde_json::to_value(&rule).map_err(|e| e.to_string())?;
+    edit_rules(&app, &folder, |entries| {
+        entries.push(entry);
+        Ok(())
+    })?;
+    log::info!("rules: a rule added in {folder}");
+    Ok(())
+}
+
+/// Make the rule `was` of the prompt folder at `folder` say `now` — or
+/// remove it, where there is nothing for it to say. What you said of the
+/// rule as it was goes with it: a rule that says something else is another
+/// rule, and on.
+#[tauri::command(async)]
+pub(crate) fn change_rule(
+    app: tauri::AppHandle,
+    folder: String,
+    was: Rule,
+    now: Option<Rule>,
+) -> Result<(), String> {
+    let entry = now
+        .as_ref()
+        .map(|now| serde_json::to_value(now).map_err(|e| e.to_string()))
+        .transpose()?;
+    let dir = edit_rules(&app, &folder, |entries| change_entry(entries, &was, entry))?;
+    log::info!("rules: a rule changed in {folder}");
+    edit_off(&app, |off| {
+        off.retain(|off| off.folder != dir || off.rule != was || now.as_ref() == Some(&was));
+    })
+}
+
+/// Move the rule `rule` of the prompt folder at `folder` one place up or
+/// down among the folder's rules, if there is a place to move to. The order
+/// is the priority: the first rule that matches a copy decides.
+#[tauri::command(async)]
+pub(crate) fn move_rule(
+    app: tauri::AppHandle,
+    folder: String,
+    rule: Rule,
+    up: bool,
+) -> Result<(), String> {
+    edit_rules(&app, &folder, |entries| move_entry(entries, &rule, up))?;
+    Ok(())
+}
+
+/// Turn a rule of the prompt folder at `folder` on or off, for you alone:
+/// the folder's file is not touched (see `OFF_KEY`).
+#[tauri::command]
+pub(crate) fn set_rule_on(
+    app: tauri::AppHandle,
+    folder: String,
+    rule: Rule,
+    on: bool,
+) -> Result<(), String> {
+    let rule = OffRule {
+        folder: PathBuf::from(folder),
+        rule,
+    };
+    edit_off(&app, |off| {
+        off.retain(|known| *known != rule);
+        if !on {
+            off.push(rule);
+        }
+    })
 }
 
 #[cfg(test)]
 mod parse_tests {
-    use super::{parse_rules_object, read_rules_object, rules_of};
+    use super::*;
 
-    /// One bad override must not take the others — or the kind map — with it.
+    fn rule(app: &str, prompt: &str) -> Rule {
+        let rule = serde_json::json!({ "when": { "app_name": app }, "prompt": prompt });
+        Rule::deserialize(&rule).expect("a rule")
+    }
+
+    /// One bad rule must not take the others with it, and what a file says
+    /// besides its rules is not the rules' to mind. A file whose rules are
+    /// no list has none to give, and says so.
     #[test]
-    fn a_bad_override_is_dropped_alone() {
-        let object = parse_rules_object(
+    fn a_bad_rule_is_dropped_alone() {
+        let file = Path::new("a test");
+        let prompts = |text: &str| {
+            let rules = rules_in(text, file)?;
+            Ok::<_, String>(rules.map(|rules| {
+                let prompts = rules.into_iter().map(|rule| rule.prompt);
+                prompts.collect::<Vec<_>>()
+            }))
+        };
+        let read = prompts(
             r#"{
                 "text": "zencopy-translate",
-                "overrides": [
+                "rules": [
                     { "when": { "app_name": "Slack" }, "prompt": "a" },
                     { "when": { "min_chars": "200" }, "prompt": "b" },
                     { "when": { "file_name": "*.pdf" }, "prompt": "c" }
                 ]
             }"#,
-        )
-        .expect("valid JSON");
-        let (by_kind, overrides) = rules_of(&object, "a test", str::to_string);
-        assert_eq!(
-            by_kind.get("text").map(String::as_str),
-            Some("zencopy-translate")
         );
-        let kept: Vec<&str> = overrides.iter().map(|rule| rule.prompt.as_str()).collect();
-        assert_eq!(kept, ["a", "c"]);
+        assert_eq!(read, Ok(Some(vec!["a".to_string(), "c".to_string()])));
+        assert_eq!(prompts("{}"), Ok(Some(Vec::new())));
+        assert_eq!(prompts(" \n"), Ok(None));
+        assert!(prompts(r#"{ "rules": {} }"#).is_err());
+        assert!(prompts("{ not json").is_err());
     }
 
-    /// What `edit_rules_json` refuses to write over: a file that is there but
-    /// is not a JSON object. A missing or empty one is simply no rules yet,
-    /// and a byte-order mark is not a reason to refuse.
+    /// What an edit refuses to write over: a file that is there but is not
+    /// a JSON object. A missing or empty one is simply no rules yet, and a
+    /// byte-order mark is not a reason to refuse.
     #[test]
     fn a_file_that_cannot_be_read_as_an_object_is_an_error() {
         let dir = crate::config::scratch_dir("rules");
         std::fs::create_dir_all(&dir).expect("temp dir");
-        let path = dir.join("rules.json");
+        let path = folder_file(&dir);
 
         assert_eq!(read_rules_object(&path), Ok(None));
         std::fs::write(&path, "  \n").expect("write");
         assert_eq!(read_rules_object(&path), Ok(None));
 
-        std::fs::write(&path, r#"{ "text": "a", }"#).expect("write");
+        std::fs::write(&path, r#"{ "rules": [], }"#).expect("write");
         assert!(read_rules_object(&path).is_err());
-        std::fs::write(&path, r#"["text"]"#).expect("write");
+        std::fs::write(&path, r#"["rules"]"#).expect("write");
         assert!(read_rules_object(&path).is_err());
 
-        std::fs::write(&path, "\u{feff}{ \"text\": \"a\" }").expect("write");
+        std::fs::write(&path, "\u{feff}{ \"rules\": [] }").expect("write");
         let object = read_rules_object(&path)
             .expect("readable")
             .expect("present");
-        assert_eq!(object.get("text").and_then(|v| v.as_str()), Some("a"));
+        assert!(object.contains_key("rules"));
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// An edit of a folder's file keeps what it does not touch, and one that
+    /// changes nothing leaves the file as its author wrote it, byte for
+    /// byte: the folder may be shared, and is not rewritten for no reason.
+    /// An edit that fails writes nothing either.
+    #[test]
+    fn an_edit_that_changes_nothing_writes_nothing() {
+        let dir = crate::config::scratch_dir("rules-edit");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = folder_file(&dir);
+        let written = "{\"rules\":[],   \"more\": true}";
+        std::fs::write(&path, written).expect("write");
+
+        let nothing = edit_rules_json(&dir, |object| {
+            drop_rules_of(object, "gone");
+            Ok(())
+        });
+        assert_eq!(nothing, Ok(()));
+        let refused = edit_rules_json(&dir, |object| {
+            object.clear();
+            Err("no".to_string())
+        });
+        assert_eq!(refused, Err("no".to_string()));
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), written);
+
+        let added = edit_rules_json(&dir, |object| {
+            entries_of(object)?.push(serde_json::json!({ "prompt": "a" }));
+            Ok(())
+        });
+        assert_eq!(added, Ok(()));
+        let object = read_rules_object(&path)
+            .expect("readable")
+            .expect("present");
+        assert_eq!(object["rules"][0]["prompt"], "a");
+        assert_eq!(object["more"], true);
+
+        std::fs::write(&path, r#"{ "rules": "none" }"#).expect("write");
+        let not_a_list = edit_rules_json(&dir, |object| entries_of(object).map(|_| ()));
+        assert!(
+            not_a_list.is_err(),
+            "rules that are no list are not replaced"
+        );
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// A window changes one rule at a time, known by what it says, in the
+    /// file as it is: an entry the app does not read as a rule stays where
+    /// its author put it, what a rule says besides is its author's until
+    /// the rule itself is rewritten, and a rule that is no longer there is
+    /// nobody's to change.
+    #[test]
+    fn a_rule_is_changed_where_it_is_in_the_file() {
+        let mut entries = vec![
+            serde_json::json!({ "when": { "app_name": "A" }, "prompt": "a", "note": "kept" }),
+            serde_json::json!({ "when": "not a condition", "prompt": "odd" }),
+            serde_json::json!({ "when": { "app_name": "B" }, "prompt": "b" }),
+            serde_json::json!({ "when": { "app_name": "C" }, "prompt": "c" }),
+        ];
+        let said = |entries: &[serde_json::Value]| -> Vec<String> {
+            let prompt = |entry: &serde_json::Value| entry["prompt"].as_str().map(str::to_string);
+            entries.iter().filter_map(prompt).collect()
+        };
+
+        move_entry(&mut entries, &rule("B", "b"), true).expect("moved");
+        assert_eq!(
+            said(&entries),
+            ["b", "odd", "a", "c"],
+            "past what is no rule"
+        );
+        assert_eq!(entries[2]["note"], "kept");
+        move_entry(&mut entries, &rule("B", "b"), true).expect("nowhere to go");
+        move_entry(&mut entries, &rule("C", "c"), false).expect("nowhere to go");
+        assert_eq!(said(&entries), ["b", "odd", "a", "c"]);
+
+        let now = serde_json::to_value(rule("C", "z")).expect("a rule");
+        change_entry(&mut entries, &rule("C", "c"), Some(now)).expect("changed");
+        assert_eq!(said(&entries), ["b", "odd", "a", "z"]);
+        change_entry(&mut entries, &rule("A", "a"), None).expect("removed");
+        assert_eq!(said(&entries), ["b", "odd", "z"]);
+
+        assert!(change_entry(&mut entries, &rule("C", "c"), None).is_err());
+        assert!(move_entry(&mut entries, &rule("A", "a"), true).is_err());
+        assert_eq!(
+            said(&entries),
+            ["b", "odd", "z"],
+            "a failed change changes nothing"
+        );
+    }
+
+    /// Deleting a prompt takes the rules that ran it along, and leaves
+    /// everything else of the file as it is.
+    #[test]
+    fn the_rules_of_a_deleted_prompt_go_with_it() {
+        let mut object = rules_object_in(
+            r#"{
+                "more": true,
+                "rules": [
+                    { "when": { "app_name": "Mail" }, "prompt": "mail/reply" },
+                    { "when": { "app_name": "Code" }, "prompt": "zencopy-summarize" }
+                ]
+            }"#,
+        )
+        .expect("valid JSON")
+        .expect("not empty");
+        drop_rules_of(&mut object, "mail/reply");
+        let rules = object["rules"].as_array().expect("rules stay a list");
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["prompt"], "zencopy-summarize");
+        assert_eq!(object["more"], true);
     }
 }
 
@@ -540,6 +957,30 @@ mod file_rule_tests {
 #[cfg(test)]
 mod folder_tests {
     use super::*;
+    use crate::folders::Root;
+    use crate::folders::fixtures::{write_folder, write_prompt};
+    use crate::library::read_through;
+    use crate::prompts::read_prompts;
+
+    /// The rules as they were read: each prompt folder, by where it is under
+    /// `dir`, with what the app knows the prompts of its rules by.
+    fn read<'a>(
+        roots: &[RootRead],
+        rules: &'a RulesConfig,
+        dir: &Path,
+    ) -> Vec<(String, Vec<Option<&'a str>>)> {
+        prompt_folders(roots)
+            .zip(&rules.folders)
+            .map(|((_, folder), ruled)| {
+                let place = folder
+                    .dir
+                    .strip_prefix(dir)
+                    .expect("under the test's folder");
+                let ids = ruled.rules.iter().map(|rule| rule.id.as_deref());
+                (place.to_string_lossy().into_owned(), ids.collect())
+            })
+            .collect()
+    }
 
     fn copied_in(app: &str) -> copycopy::CaptureEvent {
         copycopy::CaptureEvent {
@@ -556,131 +997,269 @@ mod folder_tests {
         }
     }
 
-    /// A copy is looked at by your rules first, then by each added folder's,
-    /// then by your kind map. Every rules.json is read the same way: a rule
-    /// names a prompt by its path in the folder the file is in, or a
-    /// pre-installed one by its reserved name; only an added folder's word on
-    /// the kinds is not read. And a prompt that is not there never leaves a
-    /// copy with nothing to run.
-    #[test]
-    fn an_added_folders_rules_come_after_yours() {
-        let dir = crate::config::scratch_dir("rules-folders");
-        let folders = [
-            Folder::yours(dir.join("own")),
-            Folder::added("Team", dir.join("team")),
-        ];
-        for folder in &folders {
-            std::fs::create_dir_all(&folder.root).expect("mkdir");
+    /// What a copy made in `app` runs, by what the app knows the prompt by.
+    fn run(rules: &RulesConfig, prompts: &[Prompt], app: &str) -> Result<Option<String>, ()> {
+        match resolve_prompt(rules, prompts, &copied_in(app), "text") {
+            Resolved::Run(prompt) => Ok(Some(prompt.id.clone())),
+            Resolved::Nothing => Ok(None),
+            Resolved::Missing => Err(()),
         }
-        std::fs::write(
-            folders[1].rules_path(),
-            r#"{
-                "text": "mail/reply",
-                "overrides": [
-                    { "when": { "app_name": "Mail" }, "prompt": "mail/reply" },
-                    { "when": { "app_name": "Slack" }, "prompt": "mail/reply" },
-                    { "when": { "app_name": "Notes" }, "prompt": "zencopy-translate" },
-                    { "when": { "app_name": "Later" }, "prompt": "zencopy-future" },
-                    { "when": { "app_name": "Ghost" }, "prompt": "gone" }
-                ]
-            }"#,
-        )
-        .expect("write");
-        let prompts: Vec<Prompt> = [
-            "zencopy-summarize",
-            "zencopy-translate",
-            "mine",
-            "Team/mail/reply",
-        ]
-        .into_iter()
-        .map(Prompt::of_yours)
-        .collect();
-        let run = |rules: &RulesConfig, app: &str| {
-            resolve_prompt(rules, &prompts, &copied_in(app), "text").map(|prompt| prompt.id.clone())
-        };
+    }
 
-        // Without a rules.json of yours, the default kind map stands and the
-        // folder's rules are read all the same.
-        let rules = read_rules(&folders);
-        let brought: Vec<&str> = rules.shared[0]
-            .overrides
-            .iter()
-            .map(|rule| rule.prompt.as_str())
-            .collect();
-        assert_eq!(rules.shared[0].folder, "Team");
-        assert_eq!(
-            brought,
-            [
-                "Team/mail/reply",
-                "Team/mail/reply",
-                "zencopy-translate",
-                "zencopy-future",
-                "Team/gone"
-            ],
-            "a reserved name is a pre-installed prompt's in every folder, this version's or a later one's"
+    /// A copy is looked at by the rules of your own folder, then by those of
+    /// every other prompt folder in their order, then goes to the prompt its
+    /// kind runs. A rule names a prompt by its path in its own prompt
+    /// folder, or a pre-installed one by its name — nothing else, so a rule
+    /// can run nothing outside its folder: not a prompt of a prompt folder
+    /// inside it either, which is another folder. And where the prompt that
+    /// was to run is not there, nothing runs.
+    #[test]
+    fn rules_run_the_prompts_of_their_own_folder() {
+        let dir = crate::config::scratch_dir("rules-folders");
+        let (own, team) = (dir.join("own"), dir.join("team"));
+        write_folder(
+            &own,
+            r#"[
+                { "when": { "app_name": "Mail" }, "prompt": "mine" },
+                { "when": { "app_name": "Elsewhere" }, "prompt": "mail/reply" },
+                { "when": { "app_name": "Inside" }, "prompt": "work/reply" }
+            ]"#,
         );
-        assert_eq!(run(&rules, "Mail").as_deref(), Some("Team/mail/reply"));
-        assert_eq!(run(&rules, "Notes").as_deref(), Some("zencopy-translate"));
-        for gone in ["Later", "Ghost"] {
+        write_prompt(&own.join("mine.md"), "Mine");
+        write_folder(&own.join("work"), "[]");
+        write_prompt(&own.join("work/reply.md"), "Work reply");
+        write_folder(
+            &team,
+            r#"[
+                { "when": { "app_name": "Mail" }, "prompt": "mail/reply" },
+                { "when": { "app_name": "Slack" }, "prompt": "mail/reply" },
+                { "when": { "app_name": "Notes" }, "prompt": "zencopy-translate" },
+                { "when": { "app_name": "Later" }, "prompt": "zencopy-future" },
+                { "when": { "app_name": "Ghost" }, "prompt": "gone" }
+            ]"#,
+        );
+        write_prompt(&team.join("mail/reply.md"), "Reply");
+        write_folder(
+            &team.join("sales"),
+            r#"[{ "when": { "app_name": "CRM" }, "prompt": "pitch" }]"#,
+        );
+        write_prompt(&team.join("sales/pitch.md"), "Pitch");
+        let roots = [Root::yours(own), Root::added(team)];
+        let reply = roots[1].id_of("mail/reply");
+        let pitch = roots[1].id_of("sales/pitch");
+
+        let folders = read_through(&roots);
+        let prompts = read_prompts(&folders);
+        let rules = read_rules(&folders, &KindChoices::new(), &[]);
+        assert_eq!(
+            read(&folders, &rules, &dir),
+            [
+                ("own".to_string(), vec![Some("mine"), None, None]),
+                ("own/work".to_string(), vec![]),
+                (
+                    "team".to_string(),
+                    vec![
+                        Some(reply.as_str()),
+                        Some(reply.as_str()),
+                        Some("zencopy-translate"),
+                        None,
+                        None
+                    ]
+                ),
+                ("team/sales".to_string(), vec![Some(pitch.as_str())]),
+            ],
+            "a rule's prompt is in its own prompt folder, or pre-installed"
+        );
+        assert_eq!(
+            run(&rules, &prompts, "Mail"),
+            Ok(Some("mine".to_string())),
+            "yours first"
+        );
+        assert_eq!(run(&rules, &prompts, "Slack"), Ok(Some(reply.clone())));
+        assert_eq!(run(&rules, &prompts, "CRM"), Ok(Some(pitch.clone())));
+        assert_eq!(
+            run(&rules, &prompts, "Notes"),
+            Ok(Some("zencopy-translate".to_string()))
+        );
+        assert_eq!(
+            run(&rules, &prompts, "Anything"),
+            Ok(Some("zencopy-summarize".to_string())),
+            "no rule matches: the prompt this kind of copy runs"
+        );
+        for missing in ["Later", "Ghost", "Elsewhere", "Inside"] {
             assert_eq!(
-                run(&rules, gone).as_deref(),
-                Some("zencopy-summarize"),
-                "a rule whose prompt is not there is passed over, and the folder's own kind map is not read"
+                run(&rules, &prompts, missing),
+                Err(()),
+                "{missing}: the prompt that was to run is not there, and nothing runs in its place"
             );
         }
 
-        std::fs::write(
-            folders[0].rules_path(),
-            r#"{
-                "text": "Team/default",
-                "overrides": [{ "when": { "app_name": "Mail" }, "prompt": "mine" }]
-            }"#,
-        )
-        .expect("write");
-        let rules = read_rules(&folders);
-        assert_eq!(run(&rules, "Mail").as_deref(), Some("mine"), "yours first");
-        assert_eq!(run(&rules, "Slack").as_deref(), Some("Team/mail/reply"));
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// Where the rules of two folders match the same copy, the folder that
+    /// comes first in the list runs its prompt — whatever the names.
+    #[test]
+    fn folders_rules_go_by_the_order_of_the_list() {
+        let dir = crate::config::scratch_dir("rules-order");
+        for order in [["Zeta", "Alpha"], ["Alpha", "Zeta"]] {
+            let roots = order.map(|name| Root::added(dir.join(name)));
+            for root in &roots {
+                write_folder(
+                    &root.path,
+                    r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply" }]"#,
+                );
+                write_prompt(&root.path.join("reply.md"), "Reply");
+            }
+            let folders = read_through(&roots);
+            let rules = read_rules(&folders, &KindChoices::new(), &[]);
+            let read: Vec<String> = read(&folders, &rules, &dir)
+                .into_iter()
+                .map(|read| read.0)
+                .collect();
+            assert_eq!(read, order);
+            assert_eq!(
+                run(&rules, &read_prompts(&folders), "Mail"),
+                Ok(Some(roots[0].id_of("reply")))
+            );
+        }
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// The prompt a kind of copy runs is its default, unless the settings
+    /// say another — or none, which is not the same as a prompt that is not
+    /// there. What the settings say of no kind there is says nothing.
+    #[test]
+    fn a_kind_runs_what_you_chose_for_it() {
+        let prompts = [
+            Prompt::of_yours("zencopy-summarize"),
+            Prompt::of_yours("mine"),
+        ];
+        let rules = |choices: serde_json::Value| read_rules(&[], &choices_from(Some(choices)), &[]);
+
+        let default = rules(serde_json::json!({}));
+        assert_eq!(default.by_kind, *DEFAULT_BY_KIND);
         assert_eq!(
-            run(&rules, "Elsewhere").as_deref(),
-            Some("zencopy-summarize"),
-            "a kind whose prompt is not there runs the pre-installed default"
+            run(&default, &prompts, "Any"),
+            Ok(Some("zencopy-summarize".to_string()))
+        );
+        let chosen = rules(serde_json::json!({ "text": "mine", "image": 7, "sound": "mine" }));
+        assert_eq!(run(&chosen, &prompts, "Any"), Ok(Some("mine".to_string())));
+        assert_eq!(chosen.by_kind.get("image"), DEFAULT_BY_KIND.get("image"));
+        assert_eq!(chosen.by_kind.len(), DEFAULT_BY_KIND.len());
+        let none = rules(serde_json::json!({ "text": null }));
+        assert_eq!(run(&none, &prompts, "Any"), Ok(None));
+        let gone = rules(serde_json::json!({ "text": "deleted" }));
+        assert_eq!(run(&gone, &prompts, "Any"), Err(()));
+    }
+
+    /// A rule you turned off is looked at by no copy — that very rule, of
+    /// that very folder, as its file has it: one that says anything else is
+    /// another rule, and on. What the settings hold that is no rule is
+    /// passed over.
+    #[test]
+    fn a_rule_that_is_off_is_looked_at_by_no_copy() {
+        let dir = crate::config::scratch_dir("rules-off");
+        let (own, team) = (dir.join("own"), dir.join("team"));
+        let rule = r#"{ "when": { "app_name": "Mail" }, "prompt": "reply" }"#;
+        for folder in [&own, &team] {
+            write_folder(folder, &format!("[{rule}]"));
+            write_prompt(&folder.join("reply.md"), "Reply");
+        }
+        let roots = [Root::yours(own.clone()), Root::added(team.clone())];
+        let theirs = roots[1].id_of("reply");
+        let folders = read_through(&roots);
+        let prompts = read_prompts(&folders);
+        let off = |folder: &Path, app: &str| {
+            serde_json::json!({
+                "folder": folder, "when": { "app_name": app }, "prompt": "reply"
+            })
+        };
+        let run_with = |off: serde_json::Value| {
+            let rules = read_rules(&folders, &KindChoices::new(), &off_from(Some(off)));
+            let ruled = rules.folders.iter().flat_map(|folder| &folder.rules);
+            let on: Vec<bool> = ruled.map(|rule| rule.on).collect();
+            (on, run(&rules, &prompts, "Mail"))
+        };
+
+        assert_eq!(
+            run_with(serde_json::json!([])),
+            (vec![true, true], Ok(Some("reply".to_string())))
+        );
+        assert_eq!(
+            run_with(serde_json::json!([off(&own, "Mail")])),
+            (vec![false, true], Ok(Some(theirs.clone()))),
+            "the next rule that matches decides"
+        );
+        assert_eq!(
+            run_with(serde_json::json!([off(&own, "Mail"), off(&team, "Mail")])),
+            (
+                vec![false, false],
+                Ok(Some("zencopy-summarize".to_string()))
+            ),
+            "and where none is left, the kind's prompt"
+        );
+        assert_eq!(
+            run_with(serde_json::json!([off(&own, "Slack"), "junk", { "folder": 7 }])),
+            (vec![true, true], Ok(Some("reply".to_string()))),
+            "a rule that says anything else is another rule"
         );
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// Where the rules of two added folders match the same copy, the folder
-    /// that comes first in the list runs its prompt — whatever the names.
+    /// What cannot do what it says is counted: a rule that is on, a kind of
+    /// copy and a quick slot whose prompt is not there, a zencopy.json that
+    /// does not read, and an added folder that is no prompt folder. A rule
+    /// that is off asks for nothing.
     #[test]
-    fn added_folders_rules_go_by_the_order_of_the_list() {
-        let dir = crate::config::scratch_dir("rules-order");
-        let prompts: Vec<Prompt> = ["zencopy-summarize", "Zeta/reply", "Alpha/reply"]
-            .into_iter()
-            .map(Prompt::of_yours)
-            .collect();
-        for order in [["Zeta", "Alpha"], ["Alpha", "Zeta"]] {
-            let folders = order.map(|name| Folder::added(name, dir.join(name)));
-            for folder in &folders {
-                std::fs::create_dir_all(&folder.root).expect("mkdir");
-                std::fs::write(
-                    folder.rules_path(),
-                    r#"{ "overrides": [{ "when": { "app_name": "Mail" }, "prompt": "reply" }] }"#,
-                )
-                .expect("write");
-            }
-            let rules = read_rules(&folders);
-            let read: Vec<&str> = rules
-                .shared
-                .iter()
-                .map(|shared| shared.folder.as_str())
-                .collect();
-            assert_eq!(read, order);
-            let run = resolve_prompt(&rules, &prompts, &copied_in("Mail"), "text");
-            assert_eq!(
-                run.map(|prompt| prompt.id.clone()),
-                Some(format!("{}/reply", order[0]))
-            );
-        }
+    fn what_cannot_do_what_it_says_is_counted() {
+        let dir = crate::config::scratch_dir("rules-problems");
+        let (own, team, plain) = (dir.join("own"), dir.join("team"), dir.join("plain"));
+        write_folder(
+            &own,
+            r#"[
+                { "when": { "app_name": "Mail" }, "prompt": "mine" },
+                { "when": { "app_name": "Slack" }, "prompt": "gone" },
+                { "when": { "app_name": "Notes" }, "prompt": "gone too" }
+            ]"#,
+        );
+        write_prompt(&own.join("mine.md"), "Mine");
+        std::fs::create_dir_all(&team).expect("mkdir");
+        std::fs::write(folder_file(&team), "{ not json").expect("write");
+        std::fs::create_dir_all(&plain).expect("mkdir");
+        let roots = [
+            Root::yours(own.clone()),
+            Root::added(team),
+            Root::added(plain),
+        ];
+        let folders = read_through(&roots);
+        let prompts = read_prompts(&folders);
+        let count = |choices: serde_json::Value, off: serde_json::Value, slots: &[&str]| {
+            let rules = read_rules(&folders, &choices_from(Some(choices)), &off_from(Some(off)));
+            let slots: Vec<String> = slots.iter().map(|slot| (*slot).to_string()).collect();
+            count_problems(&folders, &rules, &prompts, &slots)
+        };
+
+        assert_eq!(
+            count(serde_json::json!({}), serde_json::json!([]), &["mine"]),
+            4,
+            "two rules, the file that does not read, the folder that is none"
+        );
+        assert_eq!(
+            count(
+                serde_json::json!({ "text": "deleted", "image": null }),
+                serde_json::json!([
+                    { "folder": own, "when": { "app_name": "Slack" }, "prompt": "gone" }
+                ]),
+                &["mine", "elsewhere"],
+            ),
+            5,
+            "a rule fewer, a kind and a slot more"
+        );
+        let nothing = read_rules(&[], &KindChoices::new(), &[]);
+        assert_eq!(count_problems(&[], &nothing, &prompts, &[]), 0);
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
@@ -690,7 +1269,7 @@ mod folder_tests {
     #[test]
     fn the_copied_text_is_counted_only_for_a_rule_that_asks() {
         let rule = |when: serde_json::Value| {
-            Override::deserialize(&serde_json::json!({ "when": when, "prompt": "mine" }))
+            Rule::deserialize(&serde_json::json!({ "when": when, "prompt": "mine" }))
                 .expect("a rule")
         };
         let counted = std::cell::Cell::new(0);

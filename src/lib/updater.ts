@@ -15,6 +15,9 @@ import { useLiveValue } from "@/lib/use-tauri-event.ts";
 
 const log = createLogger("updater");
 
+// One day — which is also how often Rust brings the copies of added
+// repositories up to date (UPDATE_EVERY in src-tauri/src/repositories.rs;
+// a ts_mirror test in lib.rs pins the two to each other).
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export type UpdateState =

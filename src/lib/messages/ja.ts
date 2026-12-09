@@ -67,8 +67,7 @@ export const ja: Messages = {
     userContextClear: "クリア",
     userContextCleared: "クリアしました",
     quickTitle: "クイックプロンプト",
-    quickHint:
-      "ポップアップで数字キー（1〜5）に割り当てる5つのプロンプト。ドラッグで並び替えできます。",
+    quickHint: "ポップアップで数字キー（1〜5）に割り当てる5つのプロンプト。",
     resetTitle: "初期化",
     resetHint:
       "ZenCopy をインストール直後の状態に戻します。設定・プロンプト・利用統計もすべて削除されます",
@@ -84,7 +83,9 @@ export const ja: Messages = {
     placeholder: "ダブルクリックの要領で素早く 2 回コピー — 結果がここに表示されます。",
     devVars: "テンプレート変数",
     noPrompt:
-      "このキャプチャは自動では実行されません。下のプロンプトを選ぶか、数字キー 1〜5 で実行できます。",
+      "このキャプチャは自動では実行されません。上のプロンプトを選ぶか、数字キー 1〜5 で実行できます。",
+    promptMissing:
+      "このキャプチャで実行するはずのプロンプトが見つかりません。上のプロンプトを選ぶか、数字キー 1〜5 で実行できます。",
     rulesDocs: "振り分けの仕組みを見る",
     confirmSend:
       "このキャプチャを AI プロバイダーに送信しますか？画像やファイルはテキストより料金がかかることがあります。",
@@ -110,6 +111,7 @@ export const ja: Messages = {
     copied: "コピーしました",
     close: "閉じる",
     openSettings: "設定を開く",
+    problems: "設定を開く（確認が必要な項目があります）",
     updateHint: (version) => `アップデートがあります (v${version})`,
   },
   source: {
@@ -192,11 +194,30 @@ export const ja: Messages = {
     foldersHint:
       "フォルダを追加すると、その中のプロンプトとルールが使えます。共有フォルダなら、持ち主の変更もそのまま届きます。",
     addFolder: "フォルダを追加",
+    addRepository: "リポジトリを追加",
+    repositoryHint:
+      "Git リポジトリの最新の内容を写し、フォルダとして読みます。写しは、ZenCopy の起動時と 1 日ごとに最新にします。中身を変えるときは、リポジトリの側で変えてください。Git が入っている必要があります。",
+    repositoryAddress: "リポジトリのアドレス",
+    repositoryPlain:
+      "このリポジトリはプロンプトのフォルダではありません。いちばん上に zencopy.json が必要です。",
+    updateRepository: "最新にする",
+    repositoryStale: "前回の更新に失敗しました。",
     openOwnFolder: "自分のフォルダを開く",
     openFolder: "フォルダを開く",
     removeFolder: "一覧から外す",
+    folder: "フォルダ",
+    ownFolder: "自分のフォルダ",
+    missingPrompt: "このプロンプトが見つかりません。",
+    rulesUnread: "zencopy.json を読めないため、このフォルダのルールは使われません。",
+    brokenFiles: (files) => `プロンプトとして読めないファイルがあります: ${files}`,
     folderMissing: "このフォルダは今、見つかりません。",
+    folderPlain: "このフォルダはプロンプトのフォルダではありません。",
+    folderUnread: "このフォルダのファイルは今、読めません。",
     folderEmpty: "このフォルダにプロンプトはありません。",
+    makeFolderQuestion: (path) =>
+      `「${path}」はまだプロンプトのフォルダではありません。プロンプトのフォルダにしますか？この中に zencopy.json というファイルを 1 つ作ります。`,
+    makeFolder: "作る",
+    folderOverlaps: (name) => `このフォルダは、追加済みの「${name}」と重なっています。`,
     folderExists: (name) => `このフォルダは「${name}」として追加済みです。`,
     folderOwn: "これは自分のプロンプトのフォルダで、すでに使われています。",
   },
@@ -207,11 +228,11 @@ export const ja: Messages = {
     kindImage: "画像",
     kindFiles: "ファイル",
     none: "実行しない",
-    overridesTitle: "ルール",
-    overridesHint:
+    rulesTitle: "ルール",
+    rulesHint:
       "アプリ・ウィンドウ・文字数で振り分け。上から順に先勝ちで、種類別の割り当てより優先されます。",
-    overridesDocs: "ルールの仕組みを見る",
-    addOverride: "新しいルール",
+    rulesDocs: "ルールの仕組みを見る",
+    addRule: "新しいルール",
     edit: "編集",
     anyKind: "すべて",
     fieldKind: "コピーの種類",
@@ -228,7 +249,8 @@ export const ja: Messages = {
     needsValidBounds: "最小文字数は最大文字数以下にしてください。",
     moveUp: "上へ",
     moveDown: "下へ",
-    sharedTitle: (folder) => `「${folder}」のルール（自分のルールの次に見ます）`,
+    enabled: "このルールを使う",
+    folderRules: (folder) => `「${folder}」のルール`,
   },
   ai: {
     title: "AI",

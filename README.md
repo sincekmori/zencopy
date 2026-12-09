@@ -108,11 +108,17 @@ Settings split into two layers:
     Every `.md` file in it that opens with frontmatter, in subfolders or not, is a prompt: YAML frontmatter (`label`, optional `role`, `instructions`) + a Liquid prompt body.
     A prompt is known by where its file is — `mail/reply.md` is the prompt `mail/reply` — so no file states an id.
     Template variables like `{{ text }}` embed the capture's context — the full table lives in the [configuration docs](https://zencopy.app/en/configuration/#promptsmd).
-  - `prompts/rules.json` — `kind → prompt`, plus higher-priority `overrides`.
+  - `prompts/zencopy.json` — the file that makes the folder a prompt folder, and holds its rules: `{ "rules": [{ "when": { … }, "prompt": "mail/reply" }] }`, the first one that matches a copy deciding which prompt runs.
+    What runs when none matches is chosen per kind of copy in Settings → Prompts.
 
-A folder of the same shape can be shared: put prompts and a `rules.json` in a folder the others can reach too — one a file sync service shares, one on a network drive, a git checkout — and whoever adds it in Settings → Prompts → Add folder gets them, read-only, and follows your changes.
+A prompt folder can be shared: put prompts and a `zencopy.json` in a folder the others can reach too — one a file sync service shares, one on a network drive, a git checkout — and whoever adds it in Settings → Prompts → Add folder gets them and follows your changes.
+Whether they can change its prompts and rules from the settings window is for the share to say: a folder shared to be read refuses.
 The app reads the folder as it is on the disk and knows nothing of what keeps it current, so any service that shows the folder as an ordinary one will do.
-Its prompts appear under the folder's name (`Team/mail/reply`), its rules run after their own — with several folders, in the order of the list, which is theirs to arrange — and what runs when no rule matches stays theirs to choose.
+A folder inside it with a `zencopy.json` of its own is a prompt folder of its own, so one folder added once brings every prompt folder that ever appears in it.
+A Git repository can be added in place of a folder, by its address (Add repository): ZenCopy keeps a copy of its newest state — nothing of its history — and brings it up to date when it starts, once a day, and when you press the button on its row.
+It runs the `git` on your computer for that, so a repository your git can read is one ZenCopy can read; its prompts and rules are changed in the repository, not from the settings window, and a copy that could not be brought up to date says so on its row.
+A rule names a prompt by its path in its own folder (or a pre-installed prompt by its name), so the folder reads the same on everybody's disk.
+Its prompts appear under the folder's name, its rules run after their own — with several folders, in the order of the list, which is theirs to arrange — a rule they have no use for they turn off for themselves, and what runs when no rule matches stays theirs to choose.
 
 The Settings window covers the common setups (OpenAI / Google / Anthropic / any OpenAI-compatible endpoint such as Ollama); editing `ai-sdk-catalog.json` unlocks the rest — multiple providers, corporate gateways, per-role models.
 

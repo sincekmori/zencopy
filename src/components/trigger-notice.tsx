@@ -39,7 +39,7 @@ export function TriggerNotice(): React.JSX.Element | undefined {
   }
 
   return (
-    <output className="block rounded-lg border border-amber-600/40 bg-amber-500/10 px-4 py-3 text-start text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+    <output className="block rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-start text-xs leading-relaxed text-warning">
       {text}
     </output>
   );

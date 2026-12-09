@@ -2,6 +2,7 @@
 //! source previews, template variables, and markup-to-text conversion.
 
 use crate::prompts::Prompt;
+use crate::rules::Resolved;
 
 /// The captured content, prepared for display in the popup ("what is being acted
 /// on"). Serialized with its own `kind` tag: rich text keeps a distinct tag
@@ -52,7 +53,7 @@ pub(crate) struct CapturePayload {
     /// The captured content itself, for the popup to display.
     pub(crate) source: SourcePreview,
     /// The matched prompt's id (empty if none). Lets the popup's switcher know
-    /// what is selected and what "set as default" refers to.
+    /// what is selected.
     pub(crate) prompt_id: String,
     /// The matched prompt's label (empty if none).
     pub(crate) label: String,
@@ -67,6 +68,14 @@ pub(crate) struct CapturePayload {
     pub(crate) vars: std::collections::HashMap<&'static str, String>,
     /// Whether a prompt applies to this capture and is ready to run.
     pub(crate) runnable: bool,
+    /// Whether one was to run and is not there (`Resolved::Missing`): the
+    /// popup says so, where a capture nothing was set to run for says
+    /// nothing is.
+    pub(crate) missing: bool,
+    /// How many things cannot do what they say right now, whatever this
+    /// capture runs (`rules::problems`): the popup marks its settings button
+    /// while there are any.
+    pub(crate) problems: usize,
 }
 
 /// An HTML copy's `{{ text }}`: the markup converted to Markdown, so its
@@ -134,10 +143,7 @@ pub(crate) fn template_vars(
                 RichFormat::Rtf => plain.clone(),
             },
             markup.clone(),
-            match format {
-                RichFormat::Html => "html".to_string(),
-                RichFormat::Rtf => "rtf".to_string(),
-            },
+            format_name(format).to_string(),
         ),
         _ => (String::new(), String::new(), String::new()),
     };
@@ -194,7 +200,7 @@ pub(crate) fn file_basename(path: &str) -> String {
 /// them with a plain `<img>`.
 pub(crate) fn source_preview(event: &copycopy::CaptureEvent) -> Option<SourcePreview> {
     use base64::{Engine, engine::general_purpose::STANDARD};
-    use copycopy::{Captured, RichFormat};
+    use copycopy::Captured;
 
     if is_blank(event) {
         return None;
@@ -206,11 +212,7 @@ pub(crate) fn source_preview(event: &copycopy::CaptureEvent) -> Option<SourcePre
             markup,
             plain,
         } => SourcePreview::RichText {
-            format: match format {
-                RichFormat::Html => "html",
-                RichFormat::Rtf => "rtf",
-            }
-            .to_string(),
+            format: format_name(format).to_string(),
             markup: markup.clone(),
             plain: plain.clone(),
         },
@@ -226,14 +228,19 @@ pub(crate) fn source_preview(event: &copycopy::CaptureEvent) -> Option<SourcePre
     })
 }
 
-/// With no routed prompt the prompt fields stay empty but the template vars
+/// With no prompt to run the prompt fields stay empty but the template vars
 /// are still collected, so a prompt picked manually from the popup's
 /// switcher can run on this capture.
 pub(crate) fn build_capture_payload(
     event: &copycopy::CaptureEvent,
     source: SourcePreview,
-    prompt: Option<&Prompt>,
+    resolved: &Resolved,
+    problems: usize,
 ) -> CapturePayload {
+    let prompt = match resolved {
+        Resolved::Run(prompt) => Some(*prompt),
+        Resolved::Nothing | Resolved::Missing => None,
+    };
     CapturePayload {
         kind: source.kind(),
         source,
@@ -244,6 +251,8 @@ pub(crate) fn build_capture_payload(
         prompt: prompt.map(|a| a.body.clone()).unwrap_or_default(),
         vars: template_vars(event),
         runnable: prompt.is_some(),
+        missing: matches!(resolved, Resolved::Missing),
+        problems,
     }
 }
 
@@ -308,36 +317,32 @@ pub(crate) fn rtf_visible_text(rtf: &str) -> String {
 /// ignored entirely (see [`source_preview`]). Images and files are never
 /// considered blank.
 ///
-/// For rich text we can't trust `plain` alone: it comes from the clipboard's
-/// plain-text format, which some apps omit (leaving it empty though the markup has
-/// real text). So we fall back to the markup's visible text when `plain` is empty.
+/// What counts as the text of a rich copy is `capture_text`'s to say: the
+/// markup's visible text where the clipboard's plain-text flavor is empty.
 fn is_blank(event: &copycopy::CaptureEvent) -> bool {
-    use copycopy::{Captured, RichFormat};
+    use copycopy::Captured;
     match &event.content {
-        Captured::Empty => true,
-        Captured::Text { text } => text.trim().is_empty(),
-        Captured::RichText {
-            plain,
-            markup,
-            format,
-        } => {
-            if !plain.trim().is_empty() {
-                return false;
-            }
-            let visible = match format {
-                RichFormat::Html => html_visible_text(markup),
-                RichFormat::Rtf => rtf_visible_text(markup),
-            };
-            visible.trim().is_empty()
-        }
         Captured::Image { .. } | Captured::Files { .. } => false,
+        Captured::Empty | Captured::Text { .. } | Captured::RichText { .. } => {
+            capture_text(event).trim().is_empty()
+        }
+    }
+}
+
+/// What a rich copy's markup is called: the `{{ format }}` of a template,
+/// and the popup's word for it.
+fn format_name(format: &copycopy::RichFormat) -> &'static str {
+    match format {
+        copycopy::RichFormat::Html => "html",
+        copycopy::RichFormat::Rtf => "rtf",
     }
 }
 
 /// The text of a capture, for the min/max-chars rules conditions. For rich
 /// captures `plain` comes from the clipboard's plain-text flavor, which some
-/// apps omit — fall back to the markup's visible text so a rich copy is
-/// measured by what the user sees, the same rule `is_blank` applies.
+/// apps omit (leaving it empty though the markup has real text) — fall back
+/// to the markup's visible text so a rich copy is measured by what the user
+/// sees.
 pub(crate) fn capture_text(event: &copycopy::CaptureEvent) -> std::borrow::Cow<'_, str> {
     use copycopy::{Captured, RichFormat};
     match &event.content {

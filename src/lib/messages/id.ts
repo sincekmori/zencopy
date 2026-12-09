@@ -67,7 +67,7 @@ export const id: Messages = {
     userContextClear: "Bersihkan",
     userContextCleared: "Dibersihkan",
     quickTitle: "Prompt cepat",
-    quickHint: "Lima prompt yang ditautkan popup ke tombol angka 1–5. Seret untuk menyusun ulang.",
+    quickHint: "Lima prompt yang ditautkan popup ke tombol angka 1–5.",
     resetTitle: "Reset",
     resetHint:
       "Mengembalikan ZenCopy ke kondisi tepat setelah dipasang — pengaturan, prompt, dan statistik penggunaan semuanya dihapus",
@@ -83,7 +83,9 @@ export const id: Messages = {
     placeholder: "Salin dua kali dengan cepat — seperti klik ganda — dan hasilnya muncul di sini.",
     devVars: "Variabel templat",
     noPrompt:
-      "Tangkapan ini tidak menjalankan prompt secara otomatis — pilih satu di bawah atau tekan 1–5 untuk menjalankannya.",
+      "Tangkapan ini tidak menjalankan prompt secara otomatis — pilih satu di atas atau tekan 1–5 untuk menjalankannya.",
+    promptMissing:
+      "Prompt yang seharusnya dijalankan untuk tangkapan ini tidak ditemukan — pilih satu di atas atau tekan 1–5 untuk menjalankannya.",
     rulesDocs: "Cara kerja aturan",
     confirmSend:
       "Kirim tangkapan ini ke penyedia AI kamu? Gambar dan berkas bisa lebih mahal daripada teks.",
@@ -107,6 +109,7 @@ export const id: Messages = {
     copied: "Tersalin",
     close: "Tutup",
     openSettings: "Buka pengaturan",
+    problems: "Buka pengaturan (ada yang perlu diperiksa)",
     updateHint: (version) => `Pembaruan tersedia (v${version})`,
   },
   source: {
@@ -188,11 +191,30 @@ export const id: Messages = {
     foldersHint:
       "Tambahkan folder untuk memakai prompt dan aturan di dalamnya. Pada folder bersama, perubahan dari pemiliknya juga sampai kepadamu.",
     addFolder: "Tambah folder",
+    addRepository: "Tambah repositori",
+    repositoryHint:
+      "ZenCopy menyimpan salinan keadaan terbaru repositori Git dan membacanya sebagai folder. Salinan diperbarui saat ZenCopy dimulai dan sekali sehari. Untuk mengubah isinya, ubah repositorinya. Git harus terpasang.",
+    repositoryAddress: "Alamat repositori",
+    repositoryPlain:
+      "Repositori ini bukan folder prompt: perlu zencopy.json di tingkat teratasnya.",
+    updateRepository: "Perbarui sekarang",
+    repositoryStale: "Pembaruan terakhir gagal.",
     openOwnFolder: "Buka foldermu sendiri",
     openFolder: "Buka folder",
     removeFolder: "Hapus dari daftar",
+    folder: "Folder",
+    ownFolder: "Foldermu sendiri",
+    missingPrompt: "Prompt ini tidak ditemukan.",
+    rulesUnread: "zencopy.json tidak dapat dibaca, jadi aturan folder ini tidak dipakai.",
+    brokenFiles: (files) => `File berikut tidak dapat dibaca sebagai prompt: ${files}`,
     folderMissing: "Folder ini sedang tidak dapat ditemukan.",
+    folderPlain: "Folder ini bukan folder prompt.",
+    folderUnread: "File di folder ini sedang tidak dapat dibaca.",
     folderEmpty: "Tidak ada prompt di folder ini.",
+    makeFolderQuestion: (path) =>
+      `"${path}" belum menjadi folder prompt. Jadikan folder prompt? File bernama zencopy.json akan dibuat di dalamnya.`,
+    makeFolder: "Buat",
+    folderOverlaps: (name) => `Folder ini tumpang-tindih dengan "${name}", yang sudah ditambahkan.`,
     folderExists: (name) => `Folder ini sudah ditambahkan sebagai "${name}".`,
     folderOwn: "Ini folder prompt milikmu sendiri; folder ini sudah dipakai.",
   },
@@ -203,11 +225,11 @@ export const id: Messages = {
     kindImage: "Gambar",
     kindFiles: "Berkas",
     none: "Jangan jalankan",
-    overridesTitle: "Aturan",
-    overridesHint:
+    rulesTitle: "Aturan",
+    rulesHint:
       "Rutekan berdasarkan aplikasi, jendela, atau panjang — diperiksa lebih dulu, dari atas ke bawah.",
-    overridesDocs: "Cara kerja aturan",
-    addOverride: "Aturan baru",
+    rulesDocs: "Cara kerja aturan",
+    addRule: "Aturan baru",
     edit: "Sunting",
     anyKind: "Apa saja",
     fieldKind: "Jenis tangkapan",
@@ -224,7 +246,8 @@ export const id: Messages = {
     needsValidBounds: "Karakter minimum tidak boleh melebihi maksimum.",
     moveUp: "Naikkan",
     moveDown: "Turunkan",
-    sharedTitle: (folder) => `Aturan dari "${folder}" (diperiksa setelah aturanmu)`,
+    enabled: "Gunakan aturan ini",
+    folderRules: (folder) => `Aturan dari "${folder}"`,
   },
   ai: {
     title: "AI",

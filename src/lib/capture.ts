@@ -38,7 +38,12 @@ export type Source = z.infer<typeof SourceSchema>;
  *    says which; none when no prompt matched).
  *  - `instructions` / `prompt`: the prompt's system prompt and body, as
  *    Liquid templates rendered on the frontend with `vars`.
- *  - `runnable`: whether a prompt applies and is ready to run. */
+ *  - `runnable`: whether a prompt applies and is ready to run.
+ *  - `missing`: whether one was to run and is not there — the popup says so,
+ *    and runs nothing in its place.
+ *  - `problems`: how many things in the settings cannot do what they say
+ *    right now, whatever this capture runs — the popup marks its settings
+ *    button while there are any. */
 export const CapturePayloadSchema = z.object({
   kind: z.enum(ROUTABLE_KINDS),
   source: SourceSchema,
@@ -49,6 +54,8 @@ export const CapturePayloadSchema = z.object({
   prompt: z.string(),
   vars: z.record(z.string(), z.string()),
   runnable: z.boolean(),
+  missing: z.boolean(),
+  problems: z.int().nonnegative(),
 });
 export type CapturePayload = z.infer<typeof CapturePayloadSchema>;
 

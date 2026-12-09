@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import * as z from "zod";
@@ -7,8 +6,9 @@ import { Button } from "@/components/ui/button.tsx";
 import { ZenCopyMark } from "@/components/zencopy-mark.tsx";
 import { useLocale, useT } from "@/lib/i18n.tsx";
 import { invokeChecked } from "@/lib/invoke.ts";
-import { siteUrl } from "@/lib/site.ts";
+import { openSite } from "@/lib/site.ts";
 import { useUpdateManager } from "@/lib/updater.ts";
+import { useWindowFocus } from "@/lib/use-tauri-event.ts";
 
 const AppInfoSchema = z.object({
   name: z.string(),
@@ -56,29 +56,14 @@ export function About(): React.JSX.Element {
   // Opening (or returning to) About asks "is there an update?" — the window
   // only gains focus when the user summons it, so a focus-driven check acts
   // as check-on-open without re-checking while hidden.
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    void (async () => {
-      const un = await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-        if (focused) {
-          check();
-        }
-      });
-      if (cancelled) {
-        un();
-      } else {
-        unlisten = un;
-      }
-    })();
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [check]);
+  useWindowFocus((focused) => {
+    if (focused) {
+      check();
+    }
+  });
 
   const openSitePage = (path: string): void => {
-    void invoke("open_url", { url: siteUrl(locale, `${path}/`) });
+    openSite(locale, `${path}/`);
   };
 
   useEffect(() => {
@@ -195,7 +180,7 @@ export function About(): React.JSX.Element {
                   const query = info
                     ? `?app_version=${encodeURIComponent(info.version)}&os=${encodeURIComponent(info.os)}&locale=${encodeURIComponent(locale)}`
                     : "";
-                  void invoke("open_url", { url: siteUrl(locale, "support/") + query });
+                  openSite(locale, `support/${query}`);
                 },
               ],
               [

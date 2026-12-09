@@ -51,6 +51,7 @@ import {
   type TextSize,
   type Theme,
 } from "@/lib/settings.ts";
+import { isSettingsTab, type SettingsTab } from "@/lib/settings-tabs.ts";
 import { TRIGGER_KEYS } from "@/lib/platform.ts";
 import { applyTextSize } from "@/lib/text-size.ts";
 import { applyTheme } from "@/lib/theme.ts";
@@ -99,15 +100,18 @@ export function Settings(): React.JSX.Element {
   // The CSV export's inline complaint: models it could not price, or the
   // nothing-recorded notice. Cleared on the next attempt.
   const [exportIssue, setExportIssue] = useState<CostCsvIssue | undefined>(undefined);
+  // One save dialog at a time: where the system does not hold the window
+  // still behind it, the link is what keeps a second from opening.
+  const [exporting, setExporting] = useState(false);
   const [resetError, setResetError] = useState<string | undefined>(undefined);
   // The window's tab. AI first: it's the one thing that must be set up.
   // Screenshot scenarios (dev-only, see src/lib/screenshot.ts) pick the tab
   // with ?tab=… instead, so every tab is shootable without clicking; the DEV
   // check is a build-time constant, so the branch never ships.
-  const [tab, setTab] = useState<"ai" | "prompts" | "general">(() => {
+  const [tab, setTab] = useState<SettingsTab>(() => {
     if (import.meta.env.DEV) {
       const wanted = screenshotParam("tab");
-      if (wanted === "ai" || wanted === "prompts" || wanted === "general") {
+      if (isSettingsTab(wanted)) {
         return wanted;
       }
     }
@@ -164,6 +168,14 @@ export function Settings(): React.JSX.Element {
   // The popup's "don't ask again" writes the same preference — mirror it live
   // so this window never shows a stale toggle.
   useTauriEvent<boolean>("confirm-attachments-changed", setConfirmSend);
+  // The popup opens this window on a tab when it has something to show
+  // there (Rust's `open_settings`): the prompts tab, for a setting that
+  // cannot do what it says.
+  useTauriEvent<unknown>("settings-tab", (wanted) => {
+    if (isSettingsTab(wanted)) {
+      setTab(wanted);
+    }
+  });
 
   const changeCorner = (value: Corner): void => {
     setCorner(value);
@@ -253,6 +265,7 @@ export function Settings(): React.JSX.Element {
   // and what holds it back).
   const exportCosts = (): void => {
     setExportIssue(undefined);
+    setExporting(true);
     void (async () => {
       try {
         const report = await costCsv();
@@ -263,6 +276,7 @@ export function Settings(): React.JSX.Element {
       } catch (error) {
         log.error("exporting the cost CSV failed", error);
       }
+      setExporting(false);
     })();
   };
 
@@ -344,7 +358,7 @@ export function Settings(): React.JSX.Element {
     })();
   };
 
-  const tabs: { value: "ai" | "prompts" | "general"; label: string }[] = [
+  const tabs: { value: SettingsTab; label: string }[] = [
     { value: "ai", label: t.ai.title },
     { value: "prompts", label: t.prompts.title },
     { value: "general", label: t.settings.tabGeneral },
@@ -496,6 +510,7 @@ export function Settings(): React.JSX.Element {
               <button
                 type="button"
                 className="underline-offset-2 hover:text-foreground hover:underline"
+                disabled={exporting}
                 onClick={exportCosts}
               >
                 {t.settings.costsExport}

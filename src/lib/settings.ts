@@ -1,5 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import * as z from "zod";
+import { invokeChecked } from "@/lib/invoke.ts";
 import { createLogger } from "@/lib/log.ts";
 import { detectLocale, type Locale, LOCALES } from "@/lib/messages/index.ts";
 
@@ -185,43 +187,23 @@ export async function setConfirmAttachments(enabled: boolean): Promise<void> {
   await writeSetting(CONFIRM_ATTACHMENTS_KEY, enabled);
 }
 
-/** The pre-installed prompts, in slot order — the zero-config default.
- *  Mirrors DEFAULT_PROMPTS in src-tauri/src/prompts.rs (same ids, same
- *  order): Summarize leads on key 1, matching its role as the routing
- *  default for text; Custom closes the row. */
-const DEFAULT_QUICK_PROMPTS = [
-  "zencopy-summarize",
-  "zencopy-explain",
-  "zencopy-translate",
-  "zencopy-polish",
-  "zencopy-custom",
-];
+/** The event every window hears when the popup's quick slots change, with
+ *  the slots (mirrors QUICK_PROMPTS_CHANGED in src-tauri/src/prompts.rs;
+ *  pinned by a ts_mirror test in lib.rs). Rust sends it: the slots are its
+ *  to keep, since a prompt that is deleted gives up its slot there. */
+export const QUICK_PROMPTS_CHANGED = "quick-prompts-changed";
 
-/** The number of popup quick slots — the prompts bound to number keys 1–N.
- *  Derived from the default list, so one shipped prompt more or fewer never
- *  desyncs the count. */
-export const QUICK_SLOT_COUNT = DEFAULT_QUICK_PROMPTS.length;
-
-const QUICK_PROMPTS_KEY = "quickPrompts";
-
-/** The prompt ids bound to the popup's number keys (1–5), in slot order.
+/** What the app knows the prompts of the popup's number keys by, in slot
+ *  order: one for each key, as many as there are pre-installed prompts.
  *  Positions are stable so muscle memory holds — the settings editor is the
- *  only thing that reorders them. Stored as exactly QUICK_SLOT_COUNT ids;
- *  anything else (a hand-edited file, a foreign shape) falls back wholesale
- *  to the defaults via readSetting's validation, warned and self-healing on
- *  the next save. */
+ *  only thing that reorders them. */
 export function getQuickPrompts(): Promise<string[]> {
-  return readSetting(
-    QUICK_PROMPTS_KEY,
-    z.array(z.string()).length(QUICK_SLOT_COUNT),
-    DEFAULT_QUICK_PROMPTS,
-  );
+  return invokeChecked("get_quick_prompts", z.array(z.string()));
 }
 
-export async function setQuickPrompts(ids: string[]): Promise<void> {
-  // Stored verbatim: the read side validates the shape wholesale, so a
-  // half-hearted normalization here would only mask a caller bug.
-  await writeSetting(QUICK_PROMPTS_KEY, ids);
+/** Give the quick slots these prompts, one for each. */
+export function setQuickPrompts(ids: string[]): Promise<void> {
+  return invoke("set_quick_prompts", { ids });
 }
 
 const USER_CONTEXT_KEY = "userContext";

@@ -288,10 +288,8 @@ pub(crate) fn build_tray_menu(
     let quit_item = MenuItem::with_id(handle, "quit", labels.quit, true, quit_accelerator)?;
     // Present only while an update is pending — a permanent "check for
     // updates" item would be noise the app already handles by itself.
-    let update_item = UPDATE_VERSION
-        .lock()
-        .ok()
-        .and_then(|latest| latest.clone())
+    let update_item = crate::lock(&UPDATE_VERSION)
+        .clone()
         .map(|version| {
             MenuItem::with_id(
                 handle,

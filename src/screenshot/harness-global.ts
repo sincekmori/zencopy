@@ -25,21 +25,36 @@ export interface HarnessGlobal {
   /** Out: the commands invoked that no handler answers. */
   unhandled?: string[];
   /** In: the prompt folders the user has added — what the app lists besides
-   *  the pre-installed prompts and the default rules. */
+   *  the pre-installed prompts. */
   folders?: HarnessFolder[];
 }
 
-/** An added prompt folder as the harness serves it: what Rust would read off
- *  the folder's files (`list_prompt_folders`, `list_prompts_ui`,
- *  `get_rules_ui`). A prompt and a rule name a prompt by its full id, the
- *  folder's name in front. */
+/** An added folder as the harness serves it — a prompt folder with none
+ *  inside it: what Rust would read off the folder's files (`prompts_tab`,
+ *  `list_prompts_ui`). A prompt's `path` is where its file is in the folder,
+ *  which is what a rule of the folder names it by. The shapes are spelled
+ *  out here, not taken from src/lib/prompts.ts: the drivers read this file
+ *  too, and they are built without the app's `@/` paths; harness.ts holds
+ *  what it makes of a folder to the app's own types. */
 interface HarnessFolder {
-  name: string;
   path: string;
-  /** False for a folder that is listed and not there to be read. */
-  available: boolean;
-  prompts: { id: string; label: string; instructions: string; prompt: string }[];
-  rules: { when: Record<string, unknown>; prompt: string }[];
+  /** What it is called on screen. */
+  title: string;
+  /** What the repository it is the app's copy of is called, where it is
+   *  one — which is also what makes its prompts and rules ones to read — and
+   *  why the copy could not be brought up to date, where it could not. */
+  repository?: string;
+  stale?: string;
+  /** How far the app has come with it (FolderRoot's `state`). */
+  state: "reading" | "away" | "plain" | "unread" | "ready";
+  prompts: { path: string; label: string; instructions: string; prompt: string }[];
+  /** Its rules; one is on unless it says otherwise. */
+  rules: { when: Record<string, string | number>; prompt: string; on?: boolean }[];
+  /** Why its zencopy.json gives no rules, for a folder whose file does not
+   *  read. */
+  problem?: string;
+  /** The files in it that do not read as the prompts they set out to be. */
+  broken?: { file: string; reason: string }[];
 }
 
 /** What a replayed call needs of a {@link ModelCall}: the response. */

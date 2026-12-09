@@ -67,8 +67,7 @@ export const fr: Messages = {
     userContextClear: "Effacer",
     userContextCleared: "Effacé",
     quickTitle: "Prompts rapides",
-    quickHint:
-      "Les cinq prompts que le popup associe aux touches numériques 1–5. Glissez pour réordonner.",
+    quickHint: "Les cinq prompts que le popup associe aux touches numériques 1–5.",
     resetTitle: "Réinitialiser",
     resetHint:
       "Remet ZenCopy dans l'état juste après l'installation — réglages, prompts et statistiques d'utilisation sont tous supprimés",
@@ -84,7 +83,9 @@ export const fr: Messages = {
     placeholder: "Copiez deux fois, vite — comme un double-clic — et le résultat apparaît ici.",
     devVars: "Variables de gabarit",
     noPrompt:
-      "Aucun prompt ne s'exécute automatiquement pour cette capture — choisissez-en un ci-dessous ou appuyez sur 1–5 pour l'exécuter.",
+      "Aucun prompt ne s'exécute automatiquement pour cette capture — choisissez-en un ci-dessus ou appuyez sur 1–5 pour l'exécuter.",
+    promptMissing:
+      "Le prompt qui devait s'exécuter pour cette capture est introuvable — choisissez-en un ci-dessus ou appuyez sur 1–5 pour l'exécuter.",
     rulesDocs: "Comment fonctionnent les règles",
     confirmSend:
       "Envoyer cette capture à votre fournisseur d'IA ? Les images et fichiers peuvent coûter plus cher que le texte.",
@@ -112,6 +113,7 @@ export const fr: Messages = {
     copied: "Copié",
     close: "Fermer",
     openSettings: "Ouvrir les réglages",
+    problems: "Ouvrir les réglages (un point demande votre attention)",
     updateHint: (version) => `Mise à jour disponible (v${version})`,
   },
   source: {
@@ -195,11 +197,31 @@ export const fr: Messages = {
     foldersHint:
       "Ajoutez un dossier pour utiliser les prompts et les règles qu'il contient. Avec un dossier partagé, les modifications de son propriétaire vous parviennent aussi.",
     addFolder: "Ajouter un dossier",
+    addRepository: "Ajouter un dépôt",
+    repositoryHint:
+      "ZenCopy garde une copie du dernier état du dépôt Git et la lit comme un dossier. La copie est mise à jour au démarrage de ZenCopy et une fois par jour. Pour en changer le contenu, modifiez le dépôt. Git doit être installé.",
+    repositoryAddress: "Adresse du dépôt",
+    repositoryPlain:
+      "Ce dépôt n'est pas un dossier de prompts : il lui faut un zencopy.json à sa racine.",
+    updateRepository: "Mettre à jour maintenant",
+    repositoryStale: "La dernière mise à jour a échoué.",
     openOwnFolder: "Ouvrir votre dossier",
     openFolder: "Ouvrir le dossier",
     removeFolder: "Retirer de la liste",
+    folder: "Dossier",
+    ownFolder: "Votre dossier",
+    missingPrompt: "Ce prompt est introuvable.",
+    rulesUnread:
+      "zencopy.json est illisible : les règles de ce dossier ne sont donc pas utilisées.",
+    brokenFiles: (files) => `Ces fichiers ne peuvent pas être lus comme des prompts : ${files}`,
     folderMissing: "Ce dossier est introuvable pour le moment.",
+    folderPlain: "Ce dossier n'est pas un dossier de prompts.",
+    folderUnread: "Les fichiers de ce dossier sont illisibles pour le moment.",
     folderEmpty: "Aucun prompt dans ce dossier.",
+    makeFolderQuestion: (path) =>
+      `« ${path} » n'est pas encore un dossier de prompts. En faire un ? Un fichier nommé zencopy.json y sera créé.`,
+    makeFolder: "Créer",
+    folderOverlaps: (name) => `Ce dossier chevauche « ${name} », qui est déjà ajouté.`,
     folderExists: (name) => `Ce dossier est déjà ajouté sous le nom « ${name} ».`,
     folderOwn: "C'est votre propre dossier de prompts ; il est déjà utilisé.",
   },
@@ -210,11 +232,11 @@ export const fr: Messages = {
     kindImage: "Image",
     kindFiles: "Fichiers",
     none: "Ne pas exécuter",
-    overridesTitle: "Règles",
-    overridesHint:
+    rulesTitle: "Règles",
+    rulesHint:
       "Routez par application, fenêtre ou longueur — vérifiées en premier, de haut en bas.",
-    overridesDocs: "Comment fonctionnent les règles",
-    addOverride: "Nouvelle règle",
+    rulesDocs: "Comment fonctionnent les règles",
+    addRule: "Nouvelle règle",
     edit: "Modifier",
     anyKind: "Tous",
     fieldKind: "Type de capture",
@@ -232,7 +254,8 @@ export const fr: Messages = {
     needsValidBounds: "Le minimum de caractères ne peut pas dépasser le maximum.",
     moveUp: "Monter",
     moveDown: "Descendre",
-    sharedTitle: (folder) => `Règles de « ${folder} » (vérifiées après les vôtres)`,
+    enabled: "Utiliser cette règle",
+    folderRules: (folder) => `Règles de « ${folder} »`,
   },
   ai: {
     title: "IA",
