@@ -963,7 +963,8 @@ mod folder_tests {
     use crate::prompts::read_prompts;
 
     /// The rules as they were read: each prompt folder, by where it is under
-    /// `dir`, with what the app knows the prompts of its rules by.
+    /// `dir` — its parts with a `/` between them, whatever the system puts
+    /// there — with what the app knows the prompts of its rules by.
     fn read<'a>(
         roots: &[RootRead],
         rules: &'a RulesConfig,
@@ -976,8 +977,12 @@ mod folder_tests {
                     .dir
                     .strip_prefix(dir)
                     .expect("under the test's folder");
+                let parts: Vec<_> = place
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect();
                 let ids = ruled.rules.iter().map(|rule| rule.id.as_deref());
-                (place.to_string_lossy().into_owned(), ids.collect())
+                (parts.join("/"), ids.collect())
             })
             .collect()
     }
