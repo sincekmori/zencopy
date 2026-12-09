@@ -80,6 +80,13 @@ tauri-plugin-dialog = "2"
 gtk = "0.19"
 gdkx11 = "0.19"
 
+# Built already, as a dependency of nearly everything here — this only makes
+# it a direct one, for one call: killpg(2), on the process group git is
+# started as the head of (repositories.rs). The kill program is no way to
+# make that call: see `stop` there.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [profile.release]
 codegen-units = 1
 lto = true

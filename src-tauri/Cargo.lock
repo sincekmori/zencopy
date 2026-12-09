@@ -6918,6 +6918,7 @@ dependencies = [
  "gtk",
  "htmd",
  "infer",
+ "libc",
  "log",
  "os_info",
  "quick-xml 0.42.0",

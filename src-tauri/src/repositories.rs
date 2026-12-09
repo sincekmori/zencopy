@@ -108,32 +108,45 @@ const NO_WINDOW: u32 = 0x0800_0000;
 /// started. Git starts other programs — what talks to a server over http is
 /// one of its own, and on Windows the git on the PATH is itself only a
 /// wrapper that starts git — and stopped alone it leaves them running until
-/// the server lets go (seen on Windows 11 and on macOS, 2026-12-10). So the
-/// system's own tool stops them all: on Windows the tree under git, while
-/// git, by which the tree is found, is still there; elsewhere the process
-/// group that git was started as the head of (`run`).
+/// the server lets go (seen on Windows 11 and on macOS, 2026-12-10). So they
+/// are stopped together: on Windows the tree under git, by the system's own
+/// tool, while git, by which the tree is found, is still there; elsewhere
+/// the process group that git was started as the head of (`run`), by the
+/// system call itself. Never by the `kill` program: what that makes of a
+/// negative number is its version's to say, and the `kill` of procps 3.3.17
+/// signals its caller's own process group for one of several digits, that of
+/// 4.0.2 to 4.0.4 every process of the user (their sources, and each one's
+/// reading of the arguments run on glibc, 2026-12-10) — the app itself, or
+/// the whole session.
 fn stop(git: &mut Child) {
-    let id = git.id().to_string();
     #[cfg(windows)]
-    let mut all = {
+    {
         use std::os::windows::process::CommandExt;
 
-        let mut all = Command::new("taskkill");
-        all.args(["/PID", &id, "/T", "/F"])
-            .creation_flags(NO_WINDOW);
-        all
-    };
+        Command::new("taskkill")
+            .args(["/PID", &git.id().to_string(), "/T", "/F"])
+            .creation_flags(NO_WINDOW)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .or_log("stop what git started");
+    }
     #[cfg(unix)]
-    let mut all = {
-        let mut all = Command::new("kill");
-        all.args(["-KILL", &format!("-{id}")]);
-        all
-    };
-    all.stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .or_log("stop what git started");
+    match libc::pid_t::try_from(git.id()) {
+        // The group 0 is the caller's own and 1 is everybody: no child's.
+        Ok(group) if group > 1 => {
+            // SAFETY: killpg takes two integers and touches no memory. The
+            // group is git's own, and git, not waited for yet, still holds
+            // the id that names it.
+            let stopped = match unsafe { libc::killpg(group, libc::SIGKILL) } {
+                0 => Ok(()),
+                _ => Err(std::io::Error::last_os_error()),
+            };
+            stopped.or_log("stop what git started");
+        }
+        group => log::warn!("git's process id names no group to stop: {group:?}"),
+    }
     git.kill().or_log("stop git");
     git.wait().or_log("wait for git to stop");
 }
