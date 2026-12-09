@@ -86,6 +86,8 @@ export const ptBR: Messages = {
       "Esta captura não executa nenhum prompt automaticamente — escolha um acima ou pressione 1–5 para executá-lo.",
     promptMissing:
       "O prompt que esta captura deveria executar não foi encontrado — escolha um acima ou pressione 1–5 para executá-lo.",
+    rulesUnread:
+      "As regras de uma pasta ainda não foram lidas, então esta captura não executa nenhum prompt automaticamente — escolha um acima ou pressione 1–5 para executá-lo.",
     rulesDocs: "Como funcionam as regras",
     confirmSend:
       "Enviar esta captura ao seu provedor de IA? Imagens e arquivos podem custar mais que texto.",
@@ -200,11 +202,11 @@ export const ptBR: Messages = {
       "Este repositório não é uma pasta de prompts: ele precisa de um zencopy.json no nível superior.",
     updateRepository: "Atualizar agora",
     repositoryStale: "A última atualização falhou.",
-    openOwnFolder: "Abrir sua pasta",
+    openOwnFolder: "Abrir a pasta padrão",
     openFolder: "Abrir pasta",
     removeFolder: "Remover da lista",
     folder: "Pasta",
-    ownFolder: "Sua pasta",
+    ownFolder: "Pasta padrão",
     missingPrompt: "Este prompt não foi encontrado.",
     rulesUnread: "Não é possível ler o zencopy.json, então as regras desta pasta não são usadas.",
     brokenFiles: (files) => `Estes arquivos não podem ser lidos como prompts: ${files}`,
@@ -217,7 +219,7 @@ export const ptBR: Messages = {
     makeFolder: "Criar",
     folderOverlaps: (name) => `Esta pasta se sobrepõe a "${name}", que já foi adicionada.`,
     folderExists: (name) => `Esta pasta já foi adicionada como "${name}".`,
-    folderOwn: "Esta é a sua própria pasta de prompts; ela já está em uso.",
+    folderOwn: "Esta é a pasta padrão; ela já está em uso.",
   },
   rules: {
     title: "Regras",
@@ -259,7 +261,7 @@ export const ptBR: Messages = {
     provider: "Provedor",
     providerCompatible: "Compatível com OpenAI",
     baseUrl: "URL base",
-    model: "Modelo padrão",
+    model: "Modelo",
     apiKey: "Chave de API",
     apiKeyHint: "Armazenada localmente neste dispositivo.",
     revealKeys: "Mostrar chaves de API",

@@ -86,6 +86,8 @@ export const pl: Messages = {
       "To przechwycenie nie uruchamia promptu automatycznie — wybierz jeden powyżej albo naciśnij 1–5, aby go uruchomić.",
     promptMissing:
       "Nie można znaleźć promptu, który miał zostać uruchomiony dla tego przechwycenia — wybierz jeden powyżej albo naciśnij 1–5, aby go uruchomić.",
+    rulesUnread:
+      "Reguły jednego z folderów nie zostały jeszcze odczytane, więc to przechwycenie nie uruchamia promptu automatycznie — wybierz jeden powyżej albo naciśnij 1–5, aby go uruchomić.",
     rulesDocs: "Jak działają reguły",
     confirmSend:
       "Wysłać to przechwycenie do twojego dostawcy AI? Obrazy i pliki mogą kosztować więcej niż tekst.",
@@ -201,11 +203,11 @@ export const pl: Messages = {
       "To repozytorium nie jest folderem promptów: na najwyższym poziomie potrzebny jest plik zencopy.json.",
     updateRepository: "Aktualizuj teraz",
     repositoryStale: "Ostatnia aktualizacja się nie powiodła.",
-    openOwnFolder: "Otwórz własny folder",
+    openOwnFolder: "Otwórz folder domyślny",
     openFolder: "Otwórz folder",
     removeFolder: "Usuń z listy",
     folder: "Folder",
-    ownFolder: "Własny folder",
+    ownFolder: "Folder domyślny",
     missingPrompt: "Nie można znaleźć tego promptu.",
     rulesUnread: "Nie można odczytać pliku zencopy.json, więc reguły tego folderu nie są używane.",
     brokenFiles: (files) => `Tych plików nie można odczytać jako promptów: ${files}`,
@@ -218,7 +220,7 @@ export const pl: Messages = {
     makeFolder: "Utwórz",
     folderOverlaps: (name) => `Ten folder pokrywa się z folderem „${name}”, który jest już dodany.`,
     folderExists: (name) => `Ten folder jest już dodany jako „${name}”.`,
-    folderOwn: "To twój własny folder promptów — jest już używany.",
+    folderOwn: "To folder domyślny — jest już używany.",
   },
   rules: {
     title: "Reguły",
@@ -258,7 +260,7 @@ export const pl: Messages = {
     provider: "Dostawca",
     providerCompatible: "Zgodny z OpenAI",
     baseUrl: "Bazowy URL",
-    model: "Model domyślny",
+    model: "Model",
     apiKey: "Klucz API",
     apiKeyHint: "Przechowywany lokalnie na tym urządzeniu.",
     revealKeys: "Pokaż klucze API",

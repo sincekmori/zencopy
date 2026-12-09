@@ -45,6 +45,17 @@ impl SourcePreview {
     }
 }
 
+/// Why a capture's prompt did not resolve, where one was to run on it.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Unresolved {
+    /// The prompt that was to run is not there (`Resolved::Missing`).
+    Missing,
+    /// The capture came to a prompt folder of whose rules nothing is known
+    /// yet (`Resolved::Unread`).
+    Unread,
+}
+
 /// A capture, prepared for the UI. The popup shows `source` ("what is being acted
 /// on") and runs `roles`/`instructions`/`prompt` when `runnable`.
 #[derive(Clone, serde::Serialize)]
@@ -68,10 +79,11 @@ pub(crate) struct CapturePayload {
     pub(crate) vars: std::collections::HashMap<&'static str, String>,
     /// Whether a prompt applies to this capture and is ready to run.
     pub(crate) runnable: bool,
-    /// Whether one was to run and is not there (`Resolved::Missing`): the
-    /// popup says so, where a capture nothing was set to run for says
-    /// nothing is.
-    pub(crate) missing: bool,
+    /// Why nothing runs where something was to — left out of a capture that
+    /// resolved, to a prompt or to none: the popup says so, where a capture
+    /// nothing was set to run for says nothing is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) unresolved: Option<Unresolved>,
     /// How many things cannot do what they say right now, whatever this
     /// capture runs (`rules::problems`): the popup marks its settings button
     /// while there are any.
@@ -239,7 +251,7 @@ pub(crate) fn build_capture_payload(
 ) -> CapturePayload {
     let prompt = match resolved {
         Resolved::Run(prompt) => Some(*prompt),
-        Resolved::Nothing | Resolved::Missing => None,
+        Resolved::Nothing | Resolved::Missing | Resolved::Unread => None,
     };
     CapturePayload {
         kind: source.kind(),
@@ -251,7 +263,11 @@ pub(crate) fn build_capture_payload(
         prompt: prompt.map(|a| a.body.clone()).unwrap_or_default(),
         vars: template_vars(event),
         runnable: prompt.is_some(),
-        missing: matches!(resolved, Resolved::Missing),
+        unresolved: match resolved {
+            Resolved::Run(_) | Resolved::Nothing => None,
+            Resolved::Missing => Some(Unresolved::Missing),
+            Resolved::Unread => Some(Unresolved::Unread),
+        },
         problems,
     }
 }

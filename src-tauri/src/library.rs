@@ -218,7 +218,9 @@ struct KeptFolder {
     /// itself.
     path: String,
     dir: PathBuf,
-    /// The rules of its `zencopy.json`: nothing until it has been read once.
+    /// The rules of its `zencopy.json`: nothing until it has been read
+    /// once, which the look that found the folder is about to do — a folder
+    /// there is no room for the rules of is not kept (`Kept::turn_to`).
     rules: Option<Leaf<Vec<Rule>>>,
     /// Its prompt files, in the walk's order.
     slots: Vec<Slot>,
@@ -277,10 +279,12 @@ impl Kept {
     /// Become the folder as a look just walked it — its prompt folders, each
     /// with its `zencopy.json` and its prompt files: what is known of a file
     /// that stands is kept, what is gone is dropped, and no more is taken in
-    /// than `room` bytes. A file that its name or its size says is not what
-    /// it set out to be is kept as that, with the reason, and is not among
-    /// what is left to read (`Leaf::admit`). Returns whether anything is
-    /// other than it was already, and what is left to read — the
+    /// than `room` bytes — a prompt folder with its rules, or not at all, so
+    /// that rules not read yet are rules about to be read
+    /// (`FolderRead::rules_unread`). A file that its name or its size says
+    /// is not what it set out to be is kept as that, with the reason, and is
+    /// not among what is left to read (`Leaf::admit`). Returns whether
+    /// anything is other than it was already, and what is left to read — the
     /// folders' own files first, then prompt files never read, then the ones
     /// to read again, then the ones the disk did not give last time, which
     /// may well hold the look up again.
@@ -310,17 +314,18 @@ impl Kept {
         let fits = found.into_iter().try_for_each(|found| {
             let at = self.folders.len();
             let rules_file = folder_file(&found.dir);
+            let mut rules = known_rules.remove(&rules_file);
+            let (stamp, refused) = (found.rules, too_large(found.rules.len));
+            if Leaf::admit(&mut rules, stamp, refused, &mut room, &mut changed)? {
+                due.rules.push((at, rules_file, stamp));
+            }
             self.folders.push(KeptFolder {
                 path: found.path,
                 dir: found.dir,
-                rules: known_rules.remove(&rules_file),
+                rules,
                 slots: Vec::new(),
             });
             let kept = &mut self.folders[at];
-            let (stamp, refused) = (found.rules, too_large(found.rules.len));
-            if Leaf::admit(&mut kept.rules, stamp, refused, &mut room, &mut changed)? {
-                due.rules.push((at, rules_file, stamp));
-            }
             for file in found.files {
                 let mut leaf = known_files.remove(&file.file);
                 let refused = prompts::reserved(&file.path).or_else(|| too_large(file.stamp.len));
@@ -390,6 +395,11 @@ pub(crate) struct FolderRead {
     pub(crate) dir: PathBuf,
     pub(crate) files: Vec<FileRead>,
     pub(crate) rules: Result<Vec<Rule>, String>,
+    /// Whether nothing is known of the rules: a look is yet to read the
+    /// `zencopy.json`, or the disk did not give it and nothing was read of
+    /// it before. A copy that comes to such a folder runs nothing
+    /// (`rules::resolve_prompt`): one of the rules might have been its.
+    pub(crate) rules_unread: bool,
 }
 
 /// A folder prompt folders are looked for in, as it was last read: what it
@@ -405,6 +415,14 @@ pub(crate) struct RootRead {
 }
 
 impl RootRead {
+    /// Whether nothing is known of what this folder holds: it has not been
+    /// listed yet, or is not there to be — so nothing of the rules of the
+    /// prompt folders in it either, however many there are
+    /// (`FolderRead::rules_unread` says so of one that is listed).
+    pub(crate) fn unread(&self) -> bool {
+        self.folders.is_empty() && matches!(self.state, Seen::Reading | Seen::Away)
+    }
+
     /// What the app knows the prompt by that `folder`, one of this folder's
     /// prompt folders, knows as `path` (`Root::id_of`). A prompt gets its id
     /// here and a rule asks for one here: the two meet only as long as both
@@ -569,13 +587,18 @@ impl Shelf {
                     unread: leaf.unread,
                 })
             });
+            let rules = folder.rules.as_ref();
             FolderRead {
                 path: folder.path.clone(),
                 dir: folder.dir.clone(),
                 files: files.collect(),
-                rules: folder.rules.as_ref().map_or(Ok(Vec::new()), |leaf| {
+                rules: rules.map_or(Ok(Vec::new()), |leaf| {
                     leaf.held.clone().map(Option::unwrap_or_default)
                 }),
+                // A file the disk did not give keeps what was read of it
+                // before (`Leaf::settle`): unread and holding nothing, it
+                // was never read.
+                rules_unread: rules.is_none_or(|leaf| leaf.unread && leaf.held.is_err()),
             }
         });
         RootRead {
@@ -1212,6 +1235,112 @@ mod tests {
             .collect();
         assert_eq!(paths, ["", "mail", "sales"]);
         assert_eq!(labels(&read), ["A", "B"]);
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// Of a prompt folder's rules nothing is known until its `zencopy.json`
+    /// has been read once — while a look is still at the file, and when the
+    /// disk did not give it — and of a folder that has not been listed yet,
+    /// or is not there, nothing at all: a copy stops at these
+    /// (`rules::resolve_prompt`). Rules that have been read stand while
+    /// their file is out of reach, and a folder that is no prompt folder has
+    /// none to wait for.
+    #[test]
+    fn nothing_is_known_of_rules_until_their_file_has_been_read() {
+        let dir = crate::config::scratch_dir("library-rules-unread");
+        let (team, slow) = (dir.join("team"), dir.join("slow"));
+        folder(&team);
+        folder(&slow);
+        std::fs::create_dir_all(dir.join("plain")).expect("mkdir");
+        let file = team.join(FOLDER_FILE);
+        let roots = [
+            Root::added(team.clone()),
+            Root::added(slow.clone()),
+            Root::added(dir.join("missing")),
+            Root::added(dir.join("plain")),
+        ];
+        let (library, disk, _told) = staged(ROOM);
+        // Of each folder: whether nothing is known of it at all, and whether
+        // nothing is known of the rules of the prompt folders listed in it.
+        let unread = |read: &[RootRead]| -> Vec<(bool, Vec<bool>)> {
+            let of = |read: &RootRead| {
+                let rules = read.folders.iter().map(|folder| folder.rules_unread);
+                (read.unread(), rules.collect())
+            };
+            read.iter().map(of).collect()
+        };
+
+        disk.hold(&file);
+        disk.hold(&slow);
+        assert_eq!(
+            unread(&library.current(&roots, A_MOMENT)),
+            [
+                (false, vec![true]),
+                (true, vec![]),
+                (true, vec![]),
+                (false, vec![])
+            ],
+            "a file still being read, a folder not listed yet, one that is not there, a plain one"
+        );
+
+        disk.lose(&file);
+        disk.let_go(&file);
+        disk.let_go(&slow);
+        let read = library.current(&roots, WAITED_OUT);
+        assert_eq!(
+            unread(&read)[..2],
+            [(false, vec![true]), (false, vec![false])],
+            "a file the disk did not give, of which nothing was read before"
+        );
+        assert!(read[0].folders[0].rules.is_err());
+
+        disk.find(&file);
+        let read = library.current(&roots, WAITED_OUT);
+        assert_eq!(unread(&read)[0], (false, vec![false]));
+        assert_eq!(read[0].folders[0].rules, Ok(Vec::new()));
+
+        write_folder(
+            &team,
+            r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply" }]"#,
+        );
+        date(&file, ago(30));
+        disk.lose(&file);
+        let read = library.current(&roots, WAITED_OUT);
+        assert_eq!(unread(&read)[0], (false, vec![false]));
+        assert_eq!(
+            read[0].folders[0].rules,
+            Ok(Vec::new()),
+            "what was read before stands"
+        );
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// A prompt folder is kept with its rules or not at all: one whose
+    /// `zencopy.json` there is no room for is among what is not read, and
+    /// not a folder whose rules are yet to be read — every copy would stop
+    /// at that one, for good.
+    #[test]
+    fn a_folder_with_no_room_for_its_rules_is_not_kept() {
+        let dir = crate::config::scratch_dir("library-room-rules");
+        folder(&dir.join("own"));
+        folder(&dir.join("team"));
+        write(&dir.join("team/a.md"), "A", ago(60));
+        let roots = [Root::yours(dir.join("own")), Root::added(dir.join("team"))];
+        // Room for one folder's own file, and not for a second.
+        let (library, _disk, _told) = staged(ENTRY_BYTES + 64);
+        let look = || library.current(&roots, WAITED_OUT);
+
+        // The first looks begin with nothing kept, each as if it had the
+        // room to itself; from the second on, your folder has its part.
+        assert_eq!(look()[1].folders.len(), 1, "kept, with the room to itself");
+        let read = look();
+        assert_eq!(read[0].folders.len(), 1);
+        assert!(!read[0].folders[0].rules_unread);
+        assert!(read[1].folders.is_empty(), "not kept");
+        assert!(!read[1].unread(), "and nothing a copy waits for");
+        assert_eq!(read[1].state, Seen::Ready);
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }

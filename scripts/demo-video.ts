@@ -427,6 +427,7 @@ async function buildCapture(page: Page, mail: SampleMail): Promise<Record<string
       now: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`,
     },
     runnable: true,
+    problems: 0,
   };
 }
 

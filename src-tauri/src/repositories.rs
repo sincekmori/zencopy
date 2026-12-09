@@ -45,7 +45,9 @@ pub(crate) fn copies(handle: &tauri::AppHandle) -> Option<PathBuf> {
 /// `/` between their parts (`example.com/team/prompts`). How the repository
 /// is reached — the scheme, who signs in and with what — is no part of it,
 /// and each part is a name a folder can have, since the copy is kept by it
-/// (`copy_of`). `None` for an address with nothing to call it by.
+/// (`copy_of`). A path on this computer is taken by its parts as well,
+/// whichever way Windows writes it (`C:\work\prompts`, `C:/work/prompts`).
+/// `None` for an address with nothing to call it by.
 pub(crate) fn name_of(address: &str) -> Option<String> {
     // After the scheme, where there is one, and after who signs in: what
     // comes before the last `@` ahead of the path (`git@host:team/prompts`,
@@ -53,10 +55,10 @@ pub(crate) fn name_of(address: &str) -> Option<String> {
     let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
     let ahead = &rest[..rest.find('/').unwrap_or(rest.len())];
     let rest = ahead.rfind('@').map_or(rest, |at| &rest[at + 1..]);
-    let rest = rest.trim_end_matches('/');
+    let rest = rest.trim_end_matches(['/', '\\']);
     let rest = rest.strip_suffix(".git").unwrap_or(rest);
     let parts: Vec<String> = rest
-        .split(['/', ':'])
+        .split(['/', ':', '\\'])
         .map(as_file_name)
         .filter(|part| is_path_part(part))
         .collect();
@@ -97,17 +99,50 @@ fn reason(said: &str) -> String {
     }
 }
 
-/// Stop a run of git that is not waited for any longer.
+/// CREATE_NO_WINDOW: git is a console program, and so is taskkill, and
+/// Windows opens a console window for one that a window's program starts.
+#[cfg(windows)]
+const NO_WINDOW: u32 = 0x0800_0000;
+
+/// Stop a run of git that is not waited for any longer, with everything it
+/// started. Git starts other programs — what talks to a server over http is
+/// one of its own, and on Windows the git on the PATH is itself only a
+/// wrapper that starts git — and stopped alone it leaves them running until
+/// the server lets go (seen on Windows 11 and on macOS, 2026-12-10). So the
+/// system's own tool stops them all: on Windows the tree under git, while
+/// git, by which the tree is found, is still there; elsewhere the process
+/// group that git was started as the head of (`run`).
 fn stop(git: &mut Child) {
+    let id = git.id().to_string();
+    #[cfg(windows)]
+    let mut all = {
+        use std::os::windows::process::CommandExt;
+
+        let mut all = Command::new("taskkill");
+        all.args(["/PID", &id, "/T", "/F"])
+            .creation_flags(NO_WINDOW);
+        all
+    };
+    #[cfg(unix)]
+    let mut all = {
+        let mut all = Command::new("kill");
+        all.args(["-KILL", &format!("-{id}")]);
+        all
+    };
+    all.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .or_log("stop what git started");
     git.kill().or_log("stop git");
     git.wait().or_log("wait for git to stop");
 }
 
-/// Run `git` — the program with its arguments — and wait for it, `PATIENCE`
+/// Run `git` — the program with its arguments — and wait for it, `patience`
 /// at most. It has no terminal to ask on, so what it would ask there is a
 /// failure, said at once. A failure comes back as git's own reason
 /// (`reason`).
-fn run(git: &mut Command) -> Result<(), String> {
+fn run(git: &mut Command, patience: Duration) -> Result<(), String> {
     use std::io::Read;
 
     git.env("GIT_TERMINAL_PROMPT", "0")
@@ -118,9 +153,14 @@ fn run(git: &mut Command) -> Result<(), String> {
     {
         use std::os::windows::process::CommandExt;
 
-        // CREATE_NO_WINDOW: git is a console program, and Windows opens a
-        // console window for one that a window's program starts.
-        git.creation_flags(0x0800_0000);
+        git.creation_flags(NO_WINDOW);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+
+        // The head of a process group of its own: what `stop` stops.
+        git.process_group(0);
     }
     let mut git = git
         .spawn()
@@ -149,14 +189,14 @@ fn run(git: &mut Command) -> Result<(), String> {
     let status = loop {
         match git.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if began.elapsed() < PATIENCE => {
+            Ok(None) if began.elapsed() < patience => {
                 std::thread::sleep(Duration::from_millis(50));
             }
             Ok(None) => {
                 stop(&mut git);
                 return Err(format!(
                     "git did not finish within {} seconds, and was stopped",
-                    PATIENCE.as_secs()
+                    patience.as_secs()
                 ));
             }
             Err(error) => return Err(format!("git cannot be waited for ({error})")),
@@ -206,11 +246,12 @@ pub(crate) fn bring(address: &str, dir: &Path) -> Result<(), String> {
         git
     };
     let brought = if own.is_dir() {
-        run(copy().args(["fetch", "--quiet", "--depth", "1", "--", address, "HEAD"]))
-            .and_then(|()| run(copy().args(["reset", "--quiet", "--hard", "FETCH_HEAD"])))
+        let fetch = ["fetch", "--quiet", "--depth", "1", "--", address, "HEAD"];
+        let reset = ["reset", "--quiet", "--hard", "FETCH_HEAD"];
+        run(copy().args(fetch), PATIENCE).and_then(|()| run(copy().args(reset), PATIENCE))
     } else {
         let clone = ["clone", "--quiet", "--depth", "1", "--", address];
-        run(Command::new("git").args(clone).arg(dir))
+        run(Command::new("git").args(clone).arg(dir), PATIENCE)
     };
     let mut stale = lock(&STALE);
     match &brought {
@@ -223,6 +264,8 @@ pub(crate) fn bring(address: &str, dir: &Path) -> Result<(), String> {
 /// Delete the copy at `dir` — a folder under `copies`, and nothing that
 /// lies anywhere else is ever deleted here. It is the app's own, and its
 /// repository brings it back. A copy that is not there is deleted already.
+/// The folders that led to it go too, as far as nothing else is in them: a
+/// host's folder with no copy under it says nothing.
 pub(crate) fn discard(copies: &Path, dir: &Path) -> Result<(), String> {
     if !dir
         .strip_prefix(copies)
@@ -232,7 +275,15 @@ pub(crate) fn discard(copies: &Path, dir: &Path) -> Result<(), String> {
     }
     let _working = lock(&WORKING);
     lock(&STALE).remove(dir);
-    remove_dir_sparing(dir, None)
+    remove_dir_sparing(dir, None)?;
+    let led = dir.ancestors().skip(1).take_while(|above| *above != copies);
+    // One that still holds something stays, and so does all above it.
+    for above in led {
+        if std::fs::remove_dir(above).is_err() {
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// Do `work` on a thread of its own: what waits for git — a run of it, or
@@ -355,7 +406,14 @@ mod tests {
             name_of("https://example.com/../../x/./y?z.git").as_deref(),
             Some("example.com/x/y-z")
         );
-        for nothing in ["", "   ", "https://", "../..", "/", ":"] {
+        for path in [
+            r"C:\work\prompts",
+            "C:/work/prompts",
+            r"C:\work\prompts.git\",
+        ] {
+            assert_eq!(name_of(path).as_deref(), Some("C/work/prompts"), "{path}");
+        }
+        for nothing in ["", "   ", "https://", "../..", "/", ":", r"\"] {
             assert_eq!(copy_of(copies, nothing), None, "{nothing:?}");
         }
     }
@@ -382,12 +440,9 @@ mod tests {
             "-c",
             "commit.gpgsign=false",
         ];
-        run(Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(whose)
-            .args(args))
-        .unwrap_or_else(|why| panic!("git {args:?}: {why}"));
+        let git = &mut Command::new("git");
+        run(git.arg("-C").arg(dir).args(whose).args(args), PATIENCE)
+            .unwrap_or_else(|why| panic!("git {args:?}: {why}"));
     }
 
     /// Commit `files` to the repository at `dir` — each a name and what it
@@ -446,11 +501,63 @@ mod tests {
         assert!(discard(&copies, &dir).is_err());
         assert!(discard(&copies, &copies).is_err());
         assert!(dir.exists(), "what is no copy is not deleted");
+        let beside = copy_of(&copies, "example.com:team/handbook").expect("a place beside it");
+        std::fs::create_dir_all(&beside).expect("mkdir");
         discard(&copies, &copy).expect("deleted");
         assert!(!copy.exists());
         assert_eq!(stale(&copy), None);
+        assert!(beside.is_dir(), "what is beside a copy stays");
         discard(&copies, &copy).expect("deleted already");
+        discard(&copies, &beside).expect("deleted");
+        assert!(
+            copies.is_dir() && !copies.join("example.com").exists(),
+            "the folders that led to a copy go with the last one in them"
+        );
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// A run of git that does not end is stopped when the time is up, and
+    /// so is what git started: the program that talks to the server lets go
+    /// of it. The server here takes the connection and never says a word.
+    #[test]
+    fn a_run_that_does_not_end_is_stopped_with_what_it_started() {
+        use std::io::Read;
+        use std::sync::mpsc;
+
+        let dir = crate::config::scratch_dir("repositories-stopped");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = listener.local_addr().expect("an address").port();
+        let (gone, let_go) = mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut asking, _) = listener.accept().expect("a connection");
+            let mut asked = [0; 1024];
+            while asking.read(&mut asked).is_ok_and(|read| read > 0) {}
+            // Nobody listens any more once the test has given up waiting.
+            gone.send(()).ok();
+        });
+
+        let address = format!("http://127.0.0.1:{port}/prompts.git");
+        // No proxy between git and the server, whatever this computer's git
+        // is set up with.
+        let clone = ["-c", "http.proxy=", "clone", "--quiet", "--", &address];
+        let git = &mut Command::new("git");
+        let stopped = run(
+            git.args(clone).arg(dir.join("copy")),
+            Duration::from_secs(5),
+        );
+        assert!(
+            stopped
+                .as_ref()
+                .is_err_and(|why| why.contains("was stopped")),
+            "{stopped:?}"
+        );
+        let_go
+            .recv_timeout(Duration::from_secs(20))
+            .expect("what git started is stopped with it, and lets go of the server");
+
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).expect("cleanup");
+        }
     }
 }

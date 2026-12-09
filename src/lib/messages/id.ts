@@ -86,6 +86,8 @@ export const id: Messages = {
       "Tangkapan ini tidak menjalankan prompt secara otomatis — pilih satu di atas atau tekan 1–5 untuk menjalankannya.",
     promptMissing:
       "Prompt yang seharusnya dijalankan untuk tangkapan ini tidak ditemukan — pilih satu di atas atau tekan 1–5 untuk menjalankannya.",
+    rulesUnread:
+      "Aturan salah satu folder belum terbaca, jadi tangkapan ini tidak menjalankan prompt secara otomatis — pilih satu di atas atau tekan 1–5 untuk menjalankannya.",
     rulesDocs: "Cara kerja aturan",
     confirmSend:
       "Kirim tangkapan ini ke penyedia AI kamu? Gambar dan berkas bisa lebih mahal daripada teks.",
@@ -199,11 +201,11 @@ export const id: Messages = {
       "Repositori ini bukan folder prompt: perlu zencopy.json di tingkat teratasnya.",
     updateRepository: "Perbarui sekarang",
     repositoryStale: "Pembaruan terakhir gagal.",
-    openOwnFolder: "Buka foldermu sendiri",
+    openOwnFolder: "Buka folder bawaan",
     openFolder: "Buka folder",
     removeFolder: "Hapus dari daftar",
     folder: "Folder",
-    ownFolder: "Foldermu sendiri",
+    ownFolder: "Folder bawaan",
     missingPrompt: "Prompt ini tidak ditemukan.",
     rulesUnread: "zencopy.json tidak dapat dibaca, jadi aturan folder ini tidak dipakai.",
     brokenFiles: (files) => `File berikut tidak dapat dibaca sebagai prompt: ${files}`,
@@ -216,7 +218,7 @@ export const id: Messages = {
     makeFolder: "Buat",
     folderOverlaps: (name) => `Folder ini tumpang-tindih dengan "${name}", yang sudah ditambahkan.`,
     folderExists: (name) => `Folder ini sudah ditambahkan sebagai "${name}".`,
-    folderOwn: "Ini folder prompt milikmu sendiri; folder ini sudah dipakai.",
+    folderOwn: "Ini folder bawaan; folder ini sudah dipakai.",
   },
   rules: {
     title: "Aturan",
@@ -257,7 +259,7 @@ export const id: Messages = {
     provider: "Penyedia",
     providerCompatible: "Kompatibel OpenAI",
     baseUrl: "URL dasar",
-    model: "Model bawaan",
+    model: "Model",
     apiKey: "Kunci API",
     apiKeyHint: "Disimpan secara lokal di perangkat ini.",
     revealKeys: "Tampilkan kunci API",

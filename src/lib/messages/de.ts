@@ -87,6 +87,8 @@ export const de: Messages = {
       "Für diese Erfassung läuft kein Prompt automatisch — wähle oben einen aus oder drücke 1–5, um ihn auszuführen.",
     promptMissing:
       "Der Prompt, der für diese Erfassung laufen sollte, ist nicht zu finden — wähle oben einen aus oder drücke 1–5, um ihn auszuführen.",
+    rulesUnread:
+      "Die Regeln eines Ordners sind noch nicht gelesen, daher läuft für diese Erfassung kein Prompt automatisch — wähle oben einen aus oder drücke 1–5, um ihn auszuführen.",
     rulesDocs: "So funktionieren Regeln",
     confirmSend:
       "Diese Erfassung an deinen KI-Anbieter senden? Bilder und Dateien können mehr kosten als Text.",
@@ -204,11 +206,11 @@ export const de: Messages = {
       "Dieses Repository ist kein Prompt-Ordner: Auf oberster Ebene fehlt eine zencopy.json.",
     updateRepository: "Jetzt aktualisieren",
     repositoryStale: "Die letzte Aktualisierung ist fehlgeschlagen.",
-    openOwnFolder: "Eigenen Ordner öffnen",
+    openOwnFolder: "Standardordner öffnen",
     openFolder: "Ordner öffnen",
     removeFolder: "Aus der Liste entfernen",
     folder: "Ordner",
-    ownFolder: "Eigener Ordner",
+    ownFolder: "Standardordner",
     missingPrompt: "Dieser Prompt ist nicht zu finden.",
     rulesUnread:
       "zencopy.json lässt sich nicht lesen, daher werden die Regeln dieses Ordners nicht verwendet.",
@@ -223,7 +225,7 @@ export const de: Messages = {
     folderOverlaps: (name) =>
       `Dieser Ordner überschneidet sich mit „${name}“, der bereits hinzugefügt ist.`,
     folderExists: (name) => `Dieser Ordner ist bereits als „${name}“ hinzugefügt.`,
-    folderOwn: "Das ist dein eigener Prompt-Ordner — er wird bereits verwendet.",
+    folderOwn: "Das ist der Standardordner — er wird bereits verwendet.",
   },
   rules: {
     title: "Regeln",
@@ -264,7 +266,7 @@ export const de: Messages = {
     provider: "Anbieter",
     providerCompatible: "OpenAI-kompatibel",
     baseUrl: "Basis-URL",
-    model: "Standardmodell",
+    model: "Modell",
     apiKey: "API-Schlüssel",
     apiKeyHint: "Wird lokal auf diesem Gerät gespeichert.",
     revealKeys: "API-Schlüssel anzeigen",

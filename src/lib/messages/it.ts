@@ -86,6 +86,8 @@ export const it: Messages = {
       "Questa cattura non esegue alcun prompt automaticamente — scegline uno qui sopra o premi 1–5 per eseguirlo.",
     promptMissing:
       "Il prompt che questa cattura doveva eseguire non si trova — scegline uno qui sopra o premi 1–5 per eseguirlo.",
+    rulesUnread:
+      "Le regole di una cartella non sono ancora state lette, quindi questa cattura non esegue alcun prompt automaticamente — scegline uno qui sopra o premi 1–5 per eseguirlo.",
     rulesDocs: "Come funzionano le regole",
     confirmSend:
       "Inviare questa cattura al tuo provider di IA? Immagini e file possono costare più del testo.",
@@ -203,11 +205,11 @@ export const it: Messages = {
       "Questo repository non è una cartella di prompt: serve un file zencopy.json al livello più alto.",
     updateRepository: "Aggiorna ora",
     repositoryStale: "L’ultimo aggiornamento non è riuscito.",
-    openOwnFolder: "Apri la tua cartella",
+    openOwnFolder: "Apri la cartella predefinita",
     openFolder: "Apri cartella",
     removeFolder: "Rimuovi dall’elenco",
     folder: "Cartella",
-    ownFolder: "La tua cartella",
+    ownFolder: "Cartella predefinita",
     missingPrompt: "Questo prompt non si trova.",
     rulesUnread:
       "zencopy.json non si riesce a leggere, quindi le regole di questa cartella non vengono usate.",
@@ -222,7 +224,7 @@ export const it: Messages = {
     folderOverlaps: (name) =>
       `Questa cartella si sovrappone a "${name}", che è già stata aggiunta.`,
     folderExists: (name) => `Questa cartella è già stata aggiunta come "${name}".`,
-    folderOwn: "Questa è la tua cartella dei prompt: è già in uso.",
+    folderOwn: "Questa è la cartella predefinita: è già in uso.",
   },
   rules: {
     title: "Regole",
@@ -264,7 +266,7 @@ export const it: Messages = {
     provider: "Provider",
     providerCompatible: "Compatibile OpenAI",
     baseUrl: "URL base",
-    model: "Modello predefinito",
+    model: "Modello",
     apiKey: "Chiave API",
     apiKeyHint: "Salvata localmente su questo dispositivo.",
     revealKeys: "Mostra chiavi API",

@@ -85,6 +85,8 @@ export const vi: Messages = {
       "Nội dung này không tự động chạy prompt nào — hãy chọn một prompt bên trên hoặc nhấn 1–5 để chạy.",
     promptMissing:
       "Không tìm thấy prompt lẽ ra phải chạy cho nội dung này — hãy chọn một prompt bên trên hoặc nhấn 1–5 để chạy.",
+    rulesUnread:
+      "Quy tắc của một thư mục chưa đọc được nên nội dung này không tự động chạy prompt nào — hãy chọn một prompt bên trên hoặc nhấn 1–5 để chạy.",
     rulesDocs: "Cách quy tắc hoạt động",
     confirmSend:
       "Gửi nội dung này đến nhà cung cấp AI của bạn? Hình ảnh và tệp có thể tốn kém hơn văn bản.",
@@ -198,11 +200,11 @@ export const vi: Messages = {
       "Kho lưu trữ này không phải là thư mục prompt: cần có zencopy.json ở cấp cao nhất.",
     updateRepository: "Cập nhật ngay",
     repositoryStale: "Lần cập nhật gần nhất đã thất bại.",
-    openOwnFolder: "Mở thư mục của bạn",
+    openOwnFolder: "Mở thư mục mặc định",
     openFolder: "Mở thư mục",
     removeFolder: "Bỏ khỏi danh sách",
     folder: "Thư mục",
-    ownFolder: "Thư mục của bạn",
+    ownFolder: "Thư mục mặc định",
     missingPrompt: "Không tìm thấy prompt này.",
     rulesUnread: "Không đọc được zencopy.json nên các quy tắc của thư mục này không được dùng.",
     brokenFiles: (files) => `Không đọc được các tệp này như prompt: ${files}`,
@@ -215,7 +217,7 @@ export const vi: Messages = {
     makeFolder: "Tạo",
     folderOverlaps: (name) => `Thư mục này trùng với "${name}", vốn đã được thêm.`,
     folderExists: (name) => `Thư mục này đã được thêm với tên "${name}".`,
-    folderOwn: "Đây là thư mục prompt của chính bạn; thư mục này đã được dùng sẵn.",
+    folderOwn: "Đây là thư mục mặc định; thư mục này đã được dùng sẵn.",
   },
   rules: {
     title: "Quy tắc",
@@ -256,7 +258,7 @@ export const vi: Messages = {
     provider: "Nhà cung cấp",
     providerCompatible: "Tương thích OpenAI",
     baseUrl: "URL gốc",
-    model: "Mô hình mặc định",
+    model: "Mô hình",
     apiKey: "Khóa API",
     apiKeyHint: "Được lưu cục bộ trên thiết bị này.",
     revealKeys: "Hiện khóa API",

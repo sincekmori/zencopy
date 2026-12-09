@@ -86,6 +86,8 @@ export const tr: Messages = {
       "Bu yakalama otomatik olarak bir istem çalıştırmaz — yukarıdan birini seç veya çalıştırmak için 1–5'e bas.",
     promptMissing:
       "Bu yakalama için çalışması gereken istem bulunamadı — yukarıdan birini seç veya çalıştırmak için 1–5'e bas.",
+    rulesUnread:
+      "Bir klasörün kuralları henüz okunamadı, bu yüzden bu yakalama otomatik olarak bir istem çalıştırmaz — yukarıdan birini seç veya çalıştırmak için 1–5'e bas.",
     rulesDocs: "Kurallar nasıl çalışır",
     confirmSend:
       "Bu yakalama AI sağlayıcına gönderilsin mi? Görseller ve dosyalar metinden pahalı olabilir.",
@@ -200,11 +202,11 @@ export const tr: Messages = {
     repositoryPlain: "Bu depo bir istem klasörü değil: en üst düzeyinde bir zencopy.json gerekir.",
     updateRepository: "Şimdi güncelle",
     repositoryStale: "Son güncelleme başarısız oldu.",
-    openOwnFolder: "Kendi klasörünü aç",
+    openOwnFolder: "Varsayılan klasörü aç",
     openFolder: "Klasörü aç",
     removeFolder: "Listeden çıkar",
     folder: "Klasör",
-    ownFolder: "Kendi klasörün",
+    ownFolder: "Varsayılan klasör",
     missingPrompt: "Bu istem bulunamadı.",
     rulesUnread: "zencopy.json okunamıyor, bu yüzden bu klasörün kuralları kullanılmıyor.",
     brokenFiles: (files) => `Bu dosyalar istem olarak okunamıyor: ${files}`,
@@ -217,7 +219,7 @@ export const tr: Messages = {
     makeFolder: "Oluştur",
     folderOverlaps: (name) => `Bu klasör, zaten eklenmiş olan "${name}" ile çakışıyor.`,
     folderExists: (name) => `Bu klasör zaten "${name}" adıyla eklenmiş.`,
-    folderOwn: "Bu senin kendi istem klasörün; zaten kullanılıyor.",
+    folderOwn: "Bu varsayılan klasör; zaten kullanılıyor.",
   },
   rules: {
     title: "Kurallar",
@@ -258,7 +260,7 @@ export const tr: Messages = {
     provider: "Sağlayıcı",
     providerCompatible: "OpenAI uyumlu",
     baseUrl: "Taban URL",
-    model: "Varsayılan model",
+    model: "Model",
     apiKey: "API anahtarı",
     apiKeyHint: "Yalnızca bu cihazda saklanır.",
     revealKeys: "API anahtarlarını göster",

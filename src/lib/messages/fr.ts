@@ -86,6 +86,8 @@ export const fr: Messages = {
       "Aucun prompt ne s'exécute automatiquement pour cette capture — choisissez-en un ci-dessus ou appuyez sur 1–5 pour l'exécuter.",
     promptMissing:
       "Le prompt qui devait s'exécuter pour cette capture est introuvable — choisissez-en un ci-dessus ou appuyez sur 1–5 pour l'exécuter.",
+    rulesUnread:
+      "Les règles d'un dossier n'ont pas encore été lues : aucun prompt ne s'exécute donc automatiquement pour cette capture — choisissez-en un ci-dessus ou appuyez sur 1–5 pour l'exécuter.",
     rulesDocs: "Comment fonctionnent les règles",
     confirmSend:
       "Envoyer cette capture à votre fournisseur d'IA ? Les images et fichiers peuvent coûter plus cher que le texte.",
@@ -205,11 +207,11 @@ export const fr: Messages = {
       "Ce dépôt n'est pas un dossier de prompts : il lui faut un zencopy.json à sa racine.",
     updateRepository: "Mettre à jour maintenant",
     repositoryStale: "La dernière mise à jour a échoué.",
-    openOwnFolder: "Ouvrir votre dossier",
+    openOwnFolder: "Ouvrir le dossier par défaut",
     openFolder: "Ouvrir le dossier",
     removeFolder: "Retirer de la liste",
     folder: "Dossier",
-    ownFolder: "Votre dossier",
+    ownFolder: "Dossier par défaut",
     missingPrompt: "Ce prompt est introuvable.",
     rulesUnread:
       "zencopy.json est illisible : les règles de ce dossier ne sont donc pas utilisées.",
@@ -223,7 +225,7 @@ export const fr: Messages = {
     makeFolder: "Créer",
     folderOverlaps: (name) => `Ce dossier chevauche « ${name} », qui est déjà ajouté.`,
     folderExists: (name) => `Ce dossier est déjà ajouté sous le nom « ${name} ».`,
-    folderOwn: "C'est votre propre dossier de prompts ; il est déjà utilisé.",
+    folderOwn: "C'est le dossier par défaut ; il est déjà utilisé.",
   },
   rules: {
     title: "Règles",
@@ -265,7 +267,7 @@ export const fr: Messages = {
     provider: "Fournisseur",
     providerCompatible: "Compatible OpenAI",
     baseUrl: "URL de base",
-    model: "Modèle par défaut",
+    model: "Modèle",
     apiKey: "Clé d'API",
     apiKeyHint: "Stockée localement sur cet appareil.",
     revealKeys: "Afficher les clés d'API",

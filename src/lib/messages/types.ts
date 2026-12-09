@@ -100,9 +100,15 @@ export interface Messages {
     devVars: string;
     noPrompt: string;
     /** In place of a result: the prompt that was to run on this capture is
-     *  not there — its folder is away, or its file was moved — and nothing
-     *  runs in its place; the user picks one by hand. */
+     *  not there — its folder is off the list, or its file was moved — and
+     *  nothing runs in its place; the user picks one by hand. */
     promptMissing: string;
+    /** In place of a result: no rule matched before the capture came to a
+     *  prompt folder whose rules have not been read — the folder is still
+     *  being read, or is out of reach right now — and nothing runs, since
+     *  one of those rules might have been the capture's; the user picks a
+     *  prompt by hand. */
+    rulesUnread: string;
     rulesDocs: string;
     confirmSend: string;
     send: string;
@@ -267,7 +273,11 @@ export interface Messages {
     updateRepository: string;
     repositoryStale: string;
     /** Opens the user's own prompt folder in the file browser: the files to
-     *  copy when setting a folder up for somebody. */
+     *  copy when setting a folder up for somebody. On screen that folder is
+     *  the default folder, here and in `ownFolder` and `folderOwn` — not
+     *  "your own", since a folder or a repository the user added may be
+     *  theirs just as well, nor ZenCopy's, since the app reads the added
+     *  ones too. */
     openOwnFolder: string;
     /** On an added folder's row: show it in the file browser, and stop
      *  reading it (the folder itself is not touched). */
@@ -291,7 +301,8 @@ export interface Messages {
      *  now (a drive that is away), it is no prompt folder (it has no
      *  zencopy.json), its files cannot be read right now (a sync client has
      *  yet to fetch them, and the connection is away), or it holds no
-     *  prompt. */
+     *  prompt. Whether the sentence says "right now" is the language's to
+     *  decide: Japanese reads better without it. */
     folderMissing: string;
     folderPlain: string;
     folderUnread: string;
@@ -356,6 +367,10 @@ export interface Messages {
     provider: string;
     providerCompatible: string;
     baseUrl: string;
+    /** The form's one model: the `default` role's, which every prompt runs
+     *  on unless the JSON gives it a role of its own. The label is the word
+     *  for a model and no more — "default" would only make the form's reader
+     *  ask what else there is, which the form has no answer to. */
     model: string;
     apiKey: string;
     apiKeyHint: string;

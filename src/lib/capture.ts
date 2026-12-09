@@ -39,8 +39,11 @@ export type Source = z.infer<typeof SourceSchema>;
  *  - `instructions` / `prompt`: the prompt's system prompt and body, as
  *    Liquid templates rendered on the frontend with `vars`.
  *  - `runnable`: whether a prompt applies and is ready to run.
- *  - `missing`: whether one was to run and is not there — the popup says so,
- *    and runs nothing in its place.
+ *  - `unresolved`: why nothing runs where something was to, absent from a
+ *    capture that resolved, to a prompt or to none — the prompt is not there
+ *    (`missing`), or no rule matched before the capture came to a prompt
+ *    folder whose rules have not been read yet (`unread`): the popup says
+ *    so, and runs nothing in its place.
  *  - `problems`: how many things in the settings cannot do what they say
  *    right now, whatever this capture runs — the popup marks its settings
  *    button while there are any. */
@@ -54,7 +57,7 @@ export const CapturePayloadSchema = z.object({
   prompt: z.string(),
   vars: z.record(z.string(), z.string()),
   runnable: z.boolean(),
-  missing: z.boolean(),
+  unresolved: z.enum(["missing", "unread"]).optional(),
   problems: z.int().nonnegative(),
 });
 export type CapturePayload = z.infer<typeof CapturePayloadSchema>;

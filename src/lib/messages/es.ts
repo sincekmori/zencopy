@@ -86,6 +86,8 @@ export const es: Messages = {
       "Esta captura no ejecuta ningún prompt automáticamente — elige uno arriba o pulsa 1–5 para ejecutarlo.",
     promptMissing:
       "No se encuentra el prompt que debía ejecutarse con esta captura — elige uno arriba o pulsa 1–5 para ejecutarlo.",
+    rulesUnread:
+      "Las reglas de una carpeta aún no se han leído, así que esta captura no ejecuta ningún prompt automáticamente — elige uno arriba o pulsa 1–5 para ejecutarlo.",
     rulesDocs: "Cómo funcionan las reglas",
     confirmSend:
       "¿Enviar esta captura a tu proveedor de IA? Las imágenes y archivos pueden costar más que el texto.",
@@ -202,11 +204,11 @@ export const es: Messages = {
       "Este repositorio no es una carpeta de prompts: necesita un zencopy.json en su nivel superior.",
     updateRepository: "Actualizar ahora",
     repositoryStale: "La última actualización falló.",
-    openOwnFolder: "Abrir tu carpeta",
+    openOwnFolder: "Abrir la carpeta predeterminada",
     openFolder: "Abrir carpeta",
     removeFolder: "Quitar de la lista",
     folder: "Carpeta",
-    ownFolder: "Tu carpeta",
+    ownFolder: "Carpeta predeterminada",
     missingPrompt: "No se encuentra este prompt.",
     rulesUnread: "No se puede leer zencopy.json, así que no se usan las reglas de esta carpeta.",
     brokenFiles: (files) => `Estos archivos no se pueden leer como prompts: ${files}`,
@@ -219,7 +221,7 @@ export const es: Messages = {
     makeFolder: "Crear",
     folderOverlaps: (name) => `Esta carpeta se solapa con «${name}», que ya está añadida.`,
     folderExists: (name) => `Esta carpeta ya está añadida como «${name}».`,
-    folderOwn: "Esta es tu propia carpeta de prompts; ya está en uso.",
+    folderOwn: "Esta es la carpeta predeterminada; ya está en uso.",
   },
   rules: {
     title: "Reglas",
@@ -261,7 +263,7 @@ export const es: Messages = {
     provider: "Proveedor",
     providerCompatible: "Compatible con OpenAI",
     baseUrl: "URL base",
-    model: "Modelo predeterminado",
+    model: "Modelo",
     apiKey: "Clave de API",
     apiKeyHint: "Se guarda localmente en este dispositivo.",
     revealKeys: "Mostrar claves de API",

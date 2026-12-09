@@ -85,6 +85,8 @@ export const ko: Messages = {
       "이 캡처는 자동으로 실행되지 않습니다. 위에서 프롬프트를 선택하거나 숫자 키 1–5로 실행할 수 있습니다.",
     promptMissing:
       "이 캡처에서 실행하려던 프롬프트를 찾을 수 없습니다. 위에서 프롬프트를 선택하거나 숫자 키 1–5로 실행할 수 있습니다.",
+    rulesUnread:
+      "아직 규칙을 읽지 못한 폴더가 있어 이 캡처는 자동으로 실행되지 않습니다. 위에서 프롬프트를 선택하거나 숫자 키 1–5로 실행할 수 있습니다.",
     rulesDocs: "규칙 동작 방식 보기",
     confirmSend:
       "이 캡처를 AI 제공업체로 보낼까요? 이미지와 파일은 텍스트보다 비용이 더 들 수 있습니다.",
@@ -198,11 +200,11 @@ export const ko: Messages = {
     repositoryPlain: "이 저장소는 프롬프트 폴더가 아닙니다. 최상위에 zencopy.json이 있어야 합니다.",
     updateRepository: "지금 업데이트",
     repositoryStale: "마지막 업데이트에 실패했습니다.",
-    openOwnFolder: "내 폴더 열기",
+    openOwnFolder: "기본 폴더 열기",
     openFolder: "폴더 열기",
     removeFolder: "목록에서 제외",
     folder: "폴더",
-    ownFolder: "내 폴더",
+    ownFolder: "기본 폴더",
     missingPrompt: "이 프롬프트를 찾을 수 없습니다.",
     rulesUnread: "zencopy.json을 읽을 수 없어 이 폴더의 규칙은 사용되지 않습니다.",
     brokenFiles: (files) => `프롬프트로 읽을 수 없는 파일이 있습니다: ${files}`,
@@ -215,7 +217,7 @@ export const ko: Messages = {
     makeFolder: "만들기",
     folderOverlaps: (name) => `이 폴더는 이미 추가된 "${name}"와(과) 겹칩니다.`,
     folderExists: (name) => `이 폴더는 이미 "${name}"(으)로 추가되어 있습니다.`,
-    folderOwn: "내 프롬프트 폴더입니다. 이미 사용 중입니다.",
+    folderOwn: "기본 폴더입니다. 이미 사용 중입니다.",
   },
   rules: {
     title: "규칙",
@@ -255,7 +257,7 @@ export const ko: Messages = {
     provider: "제공업체",
     providerCompatible: "OpenAI 호환",
     baseUrl: "베이스 URL",
-    model: "기본 모델",
+    model: "모델",
     apiKey: "API 키",
     apiKeyHint: "이 기기에만 저장됩니다.",
     revealKeys: "API 키 표시",

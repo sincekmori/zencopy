@@ -84,6 +84,8 @@ export const ar: Messages = {
     noPrompt: "لا يعمل أي موجّه تلقائيًا لهذا الالتقاط — اختر واحدًا أعلاه أو اضغط 1–5 لتشغيله.",
     promptMissing:
       "تعذّر العثور على الموجّه الذي كان من المفترض تشغيله لهذا الالتقاط — اختر واحدًا أعلاه أو اضغط 1–5 لتشغيله.",
+    rulesUnread:
+      "لم تُقرأ بعدُ قواعد أحد المجلدات، لذا لا يعمل أي موجّه تلقائيًا لهذا الالتقاط — اختر واحدًا أعلاه أو اضغط 1–5 لتشغيله.",
     rulesDocs: "كيف تعمل القواعد",
     confirmSend:
       "أترسل هذا الالتقاط إلى مزوّد الذكاء الاصطناعي لديك؟ قد تكلّف الصور والملفات أكثر من النص.",
@@ -196,11 +198,11 @@ export const ar: Messages = {
     repositoryPlain: `هذا المستودع ليس مجلد موجّهات: يجب أن يوجد ${isolate("zencopy.json")} في أعلاه.`,
     updateRepository: "التحديث الآن",
     repositoryStale: "فشل آخر تحديث.",
-    openOwnFolder: "فتح مجلدك",
+    openOwnFolder: "فتح المجلد الافتراضي",
     openFolder: "فتح المجلد",
     removeFolder: "إزالة من القائمة",
     folder: "المجلد",
-    ownFolder: "مجلدك",
+    ownFolder: "المجلد الافتراضي",
     missingPrompt: "تعذّر العثور على هذا الموجّه.",
     rulesUnread: `تعذّرت قراءة ${isolate("zencopy.json")}، لذا لا تُستخدم قواعد هذا المجلد.`,
     brokenFiles: (files) => `تعذّرت قراءة هذه الملفات كموجّهات: ${files}`,
@@ -213,7 +215,7 @@ export const ar: Messages = {
     makeFolder: "إنشاء",
     folderOverlaps: (name) => `هذا المجلد يتداخل مع «${name}» المضاف بالفعل.`,
     folderExists: (name) => `هذا المجلد مضاف بالفعل باسم «${name}».`,
-    folderOwn: "هذا مجلد موجّهاتك نفسه، وهو مستخدم بالفعل.",
+    folderOwn: "هذا هو المجلد الافتراضي، وهو مستخدم بالفعل.",
   },
   rules: {
     title: "القواعد",
@@ -253,7 +255,7 @@ export const ar: Messages = {
     provider: "المزوّد",
     providerCompatible: "متوافق مع OpenAI",
     baseUrl: "عنوان URL الأساسي",
-    model: "النموذج الافتراضي",
+    model: "النموذج",
     apiKey: "مفتاح API",
     apiKeyHint: "يُحفظ محليًا على هذا الجهاز.",
     revealKeys: "إظهار مفاتيح API",

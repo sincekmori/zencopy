@@ -852,7 +852,6 @@ export function Popup(): React.JSX.Element {
         prompt: POPUP_RESULT_SOURCE,
         vars: {},
         runnable: true,
-        missing: false,
         problems: 0,
       });
       setResults(
@@ -1040,7 +1039,7 @@ export function Popup(): React.JSX.Element {
       instructions: prompt.instructions,
       prompt: prompt.prompt,
       runnable: true,
-      missing: false,
+      unresolved: undefined,
     };
     startView();
     // A prompt that already ran (or is still streaming) just becomes the
@@ -1504,23 +1503,15 @@ export function Popup(): React.JSX.Element {
         {promptRow}
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
-            {payload.missing ? t.popup.promptMissing : t.popup.noPrompt}
+            {payload.unresolved === undefined
+              ? t.popup.noPrompt
+              : { missing: t.popup.promptMissing, unread: t.popup.rulesUnread }[payload.unresolved]}
           </p>
-          {/* A prompt that is missing is a setting to mend, and the settings
-              say which; nothing set to run is a thing to read about. */}
-          {payload.missing ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => {
-                openSettings("prompts");
-              }}
-            >
-              <Settings className="size-3.5" />
-              {t.popup.openSettings}
-            </Button>
-          ) : (
+          {/* Nothing set to run is a thing to read about. What kept a
+              capture from its prompt is in the settings, which say where: a
+              prompt that is not there is a setting to mend, and a folder
+              that has not been read says so on its row. */}
+          {payload.unresolved === undefined ? (
             <Button
               variant="outline"
               size="sm"
@@ -1531,6 +1522,18 @@ export function Popup(): React.JSX.Element {
             >
               {t.popup.rulesDocs}
               <ExternalLink className="size-3" />
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                openSettings("prompts");
+              }}
+            >
+              <Settings className="size-3.5" />
+              {t.popup.openSettings}
             </Button>
           )}
         </div>

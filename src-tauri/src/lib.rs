@@ -935,6 +935,43 @@ mod ts_mirror_tests {
             );
         }
     }
+
+    /// Why a capture's prompt did not resolve is said in the words the
+    /// popup's schema lists, and a capture that resolved — to a prompt, or
+    /// to none — says nothing of it: the schema takes no null there.
+    #[test]
+    fn an_unresolved_capture_says_why_in_the_frontend_s_words() {
+        use crate::prompts::Prompt;
+        use crate::rules::Resolved;
+        let event = copycopy::CaptureEvent {
+            timestamp_ms: 0,
+            app_name: String::new(),
+            exec_name: String::new(),
+            exec_path: String::new(),
+            window_title: String::new(),
+            url: None,
+            process_id: 0,
+            content: copycopy::Captured::Text {
+                text: "copied".to_string(),
+            },
+        };
+        let said = |resolved: &Resolved| {
+            let source = source_preview(&event).expect("a copy of text");
+            let payload = build_capture_payload(&event, source, resolved, 0);
+            let payload = serde_json::to_value(payload).expect("a payload serializes");
+            payload.get("unresolved").map(ToString::to_string)
+        };
+
+        let prompt = Prompt::of_yours("mine");
+        assert_eq!(said(&Resolved::Run(&prompt)), None);
+        assert_eq!(said(&Resolved::Nothing), None);
+        let why = [Resolved::Missing, Resolved::Unread].map(|resolved| said(&resolved));
+        let words = why.map(|word| word.expect("says why")).join(", ");
+        assert!(
+            CAPTURE_TS.contains(&format!("unresolved: z.enum([{words}]).optional()")),
+            "capture.ts must take {words} for a capture that did not resolve, and no null"
+        );
+    }
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 use crate::capture::capture_text;
 use crate::config::{store_edit, store_value, write_file};
 use crate::folders::{Disk, FOLDER_FILE, OnDisk, folder_file, text_in};
-use crate::library::{self, FolderRead, RootRead, Seen, prompt_folder, prompt_folders};
+use crate::library::{self, FolderRead, RootRead, Seen, prompt_folder};
 use crate::prompts::{self, Home, Prompt, is_builtin_name, is_reserved_name};
 use crate::warn_once;
 use serde::Deserialize;
@@ -77,6 +77,15 @@ pub(crate) struct FolderRules {
     problem: Option<String>,
 }
 
+/// A prompt folder's turn at a copy: its rules as they were read, and —
+/// where nothing is known of them, the folder not read yet or out of reach
+/// right now — where the folder is: the looking for the copy's prompt ends
+/// there (`resolve_prompt`).
+struct Turn {
+    rules: FolderRules,
+    unread: Option<PathBuf>,
+}
+
 /// What decides which prompt a copy runs: the rules of the prompt folders,
 /// looked at in order (the first one that is on and matches wins) — those
 /// of your own folder, then every other prompt folder's, the folders in the
@@ -84,8 +93,10 @@ pub(crate) struct FolderRules {
 /// kind of copy runs (`by_kind`: a kind that is not there runs nothing).
 pub(crate) struct RulesConfig {
     by_kind: HashMap<String, String>,
-    /// Every prompt folder that was read, in the order of `prompt_folders`.
-    folders: Vec<FolderRules>,
+    /// Every prompt folder's turn, in the order of `prompt_folders` — and
+    /// in its place one for a folder prompt folders are looked for in of
+    /// which nothing is known, whatever it holds.
+    folders: Vec<Turn>,
 }
 
 /// A `zencopy.json`, as the JSON object it is.
@@ -320,16 +331,34 @@ pub(crate) fn rules_in_folder(
 }
 
 /// The rules of the prompt folders and the prompt each kind of copy runs
-/// (see `rules_in_folder` and `by_kind`).
+/// (see `rules_in_folder` and `by_kind`), each folder in its turn — one of
+/// whose rules nothing is known saying so (`FolderRead::rules_unread`), and
+/// a folder that has not been listed yet, or is not there, standing in for
+/// whatever it holds (`RootRead::unread`).
 pub(crate) fn read_rules(
     roots: &[RootRead],
     choices: &KindChoices,
     off: &[OffRule],
 ) -> RulesConfig {
-    let folders = prompt_folders(roots).map(|(read, folder)| rules_in_folder(read, folder, off));
+    let mut folders = Vec::new();
+    for read in roots {
+        if read.unread() {
+            folders.push(Turn {
+                rules: FolderRules {
+                    rules: Vec::new(),
+                    problem: None,
+                },
+                unread: Some(read.root.path.clone()),
+            });
+        }
+        folders.extend(read.folders.iter().map(|folder| Turn {
+            rules: rules_in_folder(read, folder, off),
+            unread: folder.rules_unread.then(|| folder.dir.clone()),
+        }));
+    }
     RulesConfig {
         by_kind: by_kind(choices),
-        folders: folders.collect(),
+        folders,
     }
 }
 
@@ -347,14 +376,14 @@ fn count_problems(
     prompts: &[Prompt],
     slots: &[String],
 ) -> usize {
-    let ruled = rules.folders.iter().flat_map(|folder| &folder.rules);
+    let ruled = rules.folders.iter().flat_map(|turn| &turn.rules.rules);
     let unruly = ruled.filter(|rule| rule.on && rule.id.is_none());
     let asked = rules.by_kind.values().chain(slots);
     let gone = asked.filter(|id| prompts::known(prompts, id).is_none());
     let unread = rules
         .folders
         .iter()
-        .filter(|folder| folder.problem.is_some());
+        .filter(|turn| turn.rules.problem.is_some());
     let plain = roots.iter().filter(|read| read.state == Seen::Plain);
     unruly.count() + gone.count() + unread.count() + plain.count()
 }
@@ -474,16 +503,25 @@ pub(crate) enum Resolved<'a> {
     /// Nothing is set to run for this kind of copy.
     Nothing,
     /// What was to run is not there — the prompt of the rule that matches,
-    /// or the one this kind of copy runs: its folder is away, its file was
-    /// moved, or it has not been read yet. Nothing runs in its place: the
-    /// copy went to a prompt of your choosing, and another would be sent the
-    /// copied content on instructions nobody chose for it.
+    /// or the one this kind of copy runs: its folder is off the list, its
+    /// file was moved, or it has not been read yet. Nothing runs in its
+    /// place: the copy went to a prompt of your choosing, and another would
+    /// be sent the copied content on instructions nobody chose for it.
     Missing,
+    /// No rule matched before the copy came to a prompt folder of whose
+    /// rules nothing is known — it has not been read yet, or is out of reach
+    /// right now — and one of those might have been the copy's. Nothing
+    /// runs, for the same reason: what would run instead is not what that
+    /// folder says of this copy.
+    Unread,
 }
 
 /// Resolve which prompt handles a capture of `kind`: the first rule that is
 /// on and matches decides — your own folder's, then every other prompt
-/// folder's — and where none does, the prompt this kind of copy runs.
+/// folder's — and where none does, the prompt this kind of copy runs. A
+/// folder of whose rules nothing is known ends the looking where its turn
+/// comes: a rule that matched before it stands, and nothing after it is
+/// asked, not the copy's kind either.
 pub(crate) fn resolve_prompt<'a>(
     rules: &RulesConfig,
     prompts: &'a [Prompt],
@@ -493,11 +531,21 @@ pub(crate) fn resolve_prompt<'a>(
     // Counted once at most, however many rules ask: a copy can be long.
     let length = std::cell::OnceCell::new();
     let chars = || *length.get_or_init(|| capture_text(event).chars().count());
-    let matching = rules
-        .folders
-        .iter()
-        .flat_map(|folder| &folder.rules)
-        .find(|rule| rule.on && when_matches(&rule.rule.when, event, kind, &chars));
+    let matches = |rule: &&ReadRule| rule.on && when_matches(&rule.rule.when, event, kind, &chars);
+    let mut matching = None;
+    for turn in &rules.folders {
+        if let Some(dir) = &turn.unread {
+            warn_once(format!(
+                "rules: a copy came to the prompt folder {}, whose rules are not read; nothing ran",
+                dir.display()
+            ));
+            return Resolved::Unread;
+        }
+        matching = turn.rules.rules.iter().find(matches);
+        if matching.is_some() {
+            break;
+        }
+    }
     let (asked, id) = match matching {
         Some(rule) => (&rule.rule.prompt, rule.id.as_ref()),
         None => match rules.by_kind.get(kind) {
@@ -959,7 +1007,7 @@ mod folder_tests {
     use super::*;
     use crate::folders::Root;
     use crate::folders::fixtures::{write_folder, write_prompt};
-    use crate::library::read_through;
+    use crate::library::{prompt_folders, read_through};
     use crate::prompts::read_prompts;
 
     /// The rules as they were read: each prompt folder, by where it is under
@@ -972,7 +1020,7 @@ mod folder_tests {
     ) -> Vec<(String, Vec<Option<&'a str>>)> {
         prompt_folders(roots)
             .zip(&rules.folders)
-            .map(|((_, folder), ruled)| {
+            .map(|((_, folder), turn)| {
                 let place = folder
                     .dir
                     .strip_prefix(dir)
@@ -981,7 +1029,7 @@ mod folder_tests {
                     .components()
                     .map(|part| part.as_os_str().to_string_lossy())
                     .collect();
-                let ids = ruled.rules.iter().map(|rule| rule.id.as_deref());
+                let ids = turn.rules.rules.iter().map(|rule| rule.id.as_deref());
                 (parts.join("/"), ids.collect())
             })
             .collect()
@@ -1002,12 +1050,18 @@ mod folder_tests {
         }
     }
 
-    /// What a copy made in `app` runs, by what the app knows the prompt by.
-    fn run(rules: &RulesConfig, prompts: &[Prompt], app: &str) -> Result<Option<String>, ()> {
+    /// What a copy made in `app` runs, by what the app knows the prompt by
+    /// — or why it runs nothing where something was to.
+    fn run(
+        rules: &RulesConfig,
+        prompts: &[Prompt],
+        app: &str,
+    ) -> Result<Option<String>, &'static str> {
         match resolve_prompt(rules, prompts, &copied_in(app), "text") {
             Resolved::Run(prompt) => Ok(Some(prompt.id.clone())),
             Resolved::Nothing => Ok(None),
-            Resolved::Missing => Err(()),
+            Resolved::Missing => Err("missing"),
+            Resolved::Unread => Err("unread"),
         }
     }
 
@@ -1094,7 +1148,7 @@ mod folder_tests {
         for missing in ["Later", "Ghost", "Elsewhere", "Inside"] {
             assert_eq!(
                 run(&rules, &prompts, missing),
-                Err(()),
+                Err("missing"),
                 "{missing}: the prompt that was to run is not there, and nothing runs in its place"
             );
         }
@@ -1132,6 +1186,62 @@ mod folder_tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
+    /// A copy that comes to a prompt folder of whose rules nothing is known
+    /// — a folder that is not there right now, a `zencopy.json` not read
+    /// yet — runs nothing, since one of those rules might have been its: a
+    /// rule that matched before stands, and nothing after is asked, not the
+    /// prompt of the copy's kind either. A folder that is there and no
+    /// prompt folder has no rules to wait for.
+    #[test]
+    fn a_copy_stops_at_a_folder_whose_rules_are_not_read() {
+        let dir = crate::config::scratch_dir("rules-unread");
+        let (own, team, late) = (dir.join("own"), dir.join("team"), dir.join("late"));
+        write_folder(
+            &own,
+            r#"[{ "when": { "app_name": "Mail" }, "prompt": "mine" }]"#,
+        );
+        write_prompt(&own.join("mine.md"), "Mine");
+        write_folder(
+            &late,
+            r#"[{ "when": { "app_name": "Slack" }, "prompt": "reply" }]"#,
+        );
+        write_prompt(&late.join("reply.md"), "Reply");
+        std::fs::create_dir_all(dir.join("plain")).expect("mkdir");
+        let roots = [
+            Root::yours(own),
+            Root::added(dir.join("plain")),
+            Root::added(team.clone()),
+            Root::added(late),
+        ];
+        let reply = roots[3].id_of("reply");
+        let ran = |folders: &[RootRead]| {
+            let prompts = read_prompts(folders);
+            let rules = read_rules(folders, &KindChoices::new(), &[]);
+            ["Mail", "Slack", "Anything"].map(|app| run(&rules, &prompts, app))
+        };
+        let all = [
+            Ok(Some("mine".to_string())),
+            Ok(Some(reply)),
+            Ok(Some("zencopy-summarize".to_string())),
+        ];
+        let stopped = [all[0].clone(), Err("unread"), Err("unread")];
+
+        assert_eq!(
+            ran(&read_through(&roots)),
+            stopped,
+            "the folder is not there"
+        );
+        write_folder(&team, "[]");
+        let mut folders = read_through(&roots);
+        assert_eq!(ran(&folders), all, "it is there, and read");
+        // The library's own tests say when nothing is known of a folder's
+        // rules; here is what a copy makes of it.
+        folders[2].folders[0].rules_unread = true;
+        assert_eq!(ran(&folders), stopped, "its rules are not read yet");
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
     /// The prompt a kind of copy runs is its default, unless the settings
     /// say another — or none, which is not the same as a prompt that is not
     /// there. What the settings say of no kind there is says nothing.
@@ -1156,7 +1266,7 @@ mod folder_tests {
         let none = rules(serde_json::json!({ "text": null }));
         assert_eq!(run(&none, &prompts, "Any"), Ok(None));
         let gone = rules(serde_json::json!({ "text": "deleted" }));
-        assert_eq!(run(&gone, &prompts, "Any"), Err(()));
+        assert_eq!(run(&gone, &prompts, "Any"), Err("missing"));
     }
 
     /// A rule you turned off is looked at by no copy — that very rule, of
@@ -1183,7 +1293,7 @@ mod folder_tests {
         };
         let run_with = |off: serde_json::Value| {
             let rules = read_rules(&folders, &KindChoices::new(), &off_from(Some(off)));
-            let ruled = rules.folders.iter().flat_map(|folder| &folder.rules);
+            let ruled = rules.folders.iter().flat_map(|turn| &turn.rules.rules);
             let on: Vec<bool> = ruled.map(|rule| rule.on).collect();
             (on, run(&rules, &prompts, "Mail"))
         };
