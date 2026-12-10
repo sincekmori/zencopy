@@ -118,14 +118,8 @@ fn html_converter() -> htmd::HtmlToMarkdown {
 
     htmd::HtmlToMarkdown::builder()
         .skip_tags(vec!["head", "script", "style", "title"])
-        .add_handler(vec!["img"], |handlers: &dyn Handlers, element: Element| {
-            let attrs = element.attrs;
-            let attr = |name: &str| {
-                attrs
-                    .iter()
-                    .find(|attr| &*attr.name.local == name)
-                    .map(|attr| attr.value.to_string())
-            };
+        .add_handler(vec!["img"], |handlers: &dyn Handlers, element: &Element| {
+            let attr = |name: &str| element.node.attr(name).map(|value| value.to_string());
             match attr("src") {
                 Some(src) if src.trim_start().starts_with("data:") => {
                     Some(attr("alt").unwrap_or_default().into())
@@ -418,6 +412,29 @@ mod markup_tests {
         assert!(markdown.contains("Q3 sales"), "got: {markdown}");
         assert!(
             markdown.contains("![logo](https://example.com/logo.png)"),
+            "got: {markdown}"
+        );
+    }
+
+    /// A reply may show an image only when its address stands in the copy
+    /// (`isAllowedImage` in markdown.tsx), which reads this Markdown without
+    /// the backslashes Markdown lets a writer put before punctuation — the
+    /// converter writes one before the `&` of an address.
+    #[test]
+    fn an_image_s_address_stands_in_the_markdown_read_without_its_backslashes() {
+        let html =
+            r#"<p><img alt="chart" src="https://cdn.example.com/chart.png?w=800&amp;h=600"></p>"#;
+        let markdown = html_to_markdown(html, "fallback");
+        let mut read = String::new();
+        let mut chars = markdown.chars().peekable();
+        while let Some(character) = chars.next() {
+            let escapes = chars.peek().is_some_and(char::is_ascii_punctuation);
+            if character != '\\' || !escapes {
+                read.push(character);
+            }
+        }
+        assert!(
+            read.contains("https://cdn.example.com/chart.png?w=800&h=600"),
             "got: {markdown}"
         );
     }

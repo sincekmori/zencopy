@@ -65,6 +65,12 @@ function ScrollableTable({ children }: React.ComponentProps<"table">): React.JSX
  *  selection is made to look through. */
 type Source = Readonly<Record<string, string>>;
 
+/** Markdown without the backslash it lets a writer put before any ASCII
+ *  punctuation mark to say "this is the character itself". */
+function withoutEscapes(markdown: string | undefined): string | undefined {
+  return markdown?.replaceAll(/\\([!-/:-@[-`{-~])/gu, "$1");
+}
+
 /** Whether an image URL may load. Remote images in model output are an
  *  exfiltration channel — a page can tell the model to put what it knows
  *  into an image URL, and rendering that ships it off without a click. And
@@ -72,12 +78,18 @@ type Source = Readonly<Record<string, string>>;
  *  instruction, the window title, file paths. So an image loads only over
  *  https and only when its URL stands, character for character, in the copied
  *  content — an address the model was handed, to which it has added nothing.
+ *  A formatted copy's text is Markdown, so the text is read as Markdown:
+ *  without the backslash Rust's converter writes before an `&`
+ *  (`…?w=800\&h=600`), which is no part of the address — and which the
+ *  page's own markup spells `&amp;`.
  *  Everything else is dropped (`data:` never gets here: react-markdown
  *  blanks it). */
 function isAllowedImage(src: string, source: Source): boolean {
   return (
     src.startsWith("https://") &&
-    [source["text"], source["markup"]].some((copied) => copied?.includes(src) === true)
+    [withoutEscapes(source["text"]), source["markup"]].some(
+      (copied) => copied?.includes(src) === true,
+    )
   );
 }
 
