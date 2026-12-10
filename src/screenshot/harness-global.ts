@@ -32,7 +32,8 @@ export interface HarnessGlobal {
 /** An added folder as the harness serves it — a prompt folder with none
  *  inside it: what Rust would read off the folder's files (`prompts_tab`,
  *  `list_prompts_ui`). A prompt's `path` is where its file is in the folder,
- *  which is what a rule of the folder names it by. The shapes are spelled
+ *  without `.md`; a rule of the folder names it with it (`mail/reply.md`),
+ *  and a pre-installed prompt by its id. The shapes are spelled
  *  out here, not taken from src/lib/prompts.ts: the drivers read this file
  *  too, and they are built without the app's `@/` paths; harness.ts holds
  *  what it makes of a folder to the app's own types. */

@@ -106,9 +106,10 @@ Settings split into two layers:
     API keys live inline in this local file (what the settings UI writes) and never leave your machine.
   - `prompts/` — your prompt folder.
     Every `.md` file in it that opens with frontmatter, in subfolders or not, is a prompt: YAML frontmatter (`label`, optional `role`, `instructions`) + a Liquid prompt body.
-    A prompt is known by where its file is — `mail/reply.md` is the prompt `mail/reply` — so no file states an id.
+    A prompt is known by where its file is, so no file states an id.
     Template variables like `{{ text }}` embed the capture's context — the full table lives in the [configuration docs](https://zencopy.app/en/configuration/#promptsmd).
-  - `prompts/zencopy.json` — the file that makes the folder a prompt folder, and holds its rules: `{ "rules": [{ "when": { … }, "prompt": "mail/reply" }] }`, the first one that matches a copy deciding which prompt runs.
+  - `prompts/zencopy.json` — the file that makes the folder a prompt folder, and holds its rules: `{ "rules": [{ "when": { … }, "prompt": "mail/reply.md" }] }`, the first one that matches a copy deciding which prompt runs.
+    A rule names a file of its own folder, `.md` and all — or a pre-installed prompt by its id (`zencopy-translate`), the one name without `.md`.
     What runs when none matches is chosen per kind of copy in Settings → Prompts.
 
 A prompt folder can be shared: put prompts and a `zencopy.json` in a folder the others can reach too — one a file sync service shares, one on a network drive, a git checkout — and whoever adds it in Settings → Prompts → Add folder gets them and follows your changes.

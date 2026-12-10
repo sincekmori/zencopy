@@ -20,8 +20,9 @@ import { invokeChecked } from "@/lib/invoke.ts";
  *  Any other the app rewrites and removes where the user says so.
  *  `folder` is the name the prompt is listed under: null for the
  *  pre-installed and for the user's own folder itself, the prompt folder's
- *  name otherwise. `path` is what a rule of its folder names the prompt by
- *  (a pre-installed prompt's is its id, in every folder).
+ *  name otherwise. `path` is what a rule of its folder names the prompt by:
+ *  its file in the folder, `.md` and all (a pre-installed prompt's is its
+ *  id, in every folder).
  *  `role` is the catalog role the prompt names — its frontmatter's, or a
  *  pre-installed prompt's own id — which the settings forms show and edit;
  *  `roles` is what a run of it tries, in order (see CapturePayload's field of
@@ -160,8 +161,9 @@ const WhenConditionSchema = z.object({
 export type WhenCondition = z.infer<typeof WhenConditionSchema>;
 
 /** A rule, as its prompt folder's zencopy.json has it: if `when` matches,
- *  `prompt` runs — named by its path in that folder (a prompt's `path`), or,
- *  a pre-installed one, by its id. A rule has no name, and its place in the
+ *  `prompt` runs — named by its file in that folder, `.md` and all (a
+ *  prompt's `path`), or, a pre-installed one, by its id: a name without
+ *  `.md` is no file's. A rule has no name, and its place in the
  *  file is its owner's to change, so it is known by what it says. */
 const RuleSchema = z.object({
   when: WhenConditionSchema,

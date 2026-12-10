@@ -286,11 +286,27 @@ fn edit_off(
     store_edit(handle, OFF_KEY, off_from, stored, change)
 }
 
+/// What a rule calls the prompt file at `path` of its own prompt folder:
+/// the file as the folder shows it, `.md` and all (`mail/reply.md`). The
+/// ending is what tells a file from a pre-installed prompt's name and from
+/// a label, which a rule never says — whoever reads a `zencopy.json` need
+/// not wonder which it is.
+pub(crate) fn rule_name(path: &str) -> String {
+    format!("{path}.md")
+}
+
+/// Where in its prompt folder the file is that a rule calls `name`
+/// (`rule_name`): nothing for a name that is no file's.
+fn rule_file(name: &str) -> Option<&str> {
+    name.strip_suffix(".md")
+}
+
 /// The rules of `folder`, a prompt folder found in `read`, as they were
 /// read — each with the prompt it runs, and off where `off` says so. A rule
 /// runs a prompt of its own prompt folder — one of the folder's own files,
-/// and none of a prompt folder inside it, which is another folder — or a
-/// pre-installed one; any other name runs nothing, and the rule says so
+/// called by its name there (`rule_name`), and none of a prompt folder
+/// inside it, which is another folder — or a pre-installed one, called by
+/// its id; any other name runs nothing, and the rule says so
 /// (`ReadRule::id`). A `zencopy.json` that does not read as rules brings
 /// none, and the folder says why, with a trace.
 pub(crate) fn rules_in_folder(
@@ -317,7 +333,9 @@ pub(crate) fn rules_in_folder(
     let read_rule = |rule: &Rule| ReadRule {
         id: match is_reserved_name(&rule.prompt) {
             true => is_builtin_name(&rule.prompt).then(|| rule.prompt.clone()),
-            false => own(&rule.prompt).then(|| read.id_of(folder, &rule.prompt)),
+            false => rule_file(&rule.prompt)
+                .filter(|path| own(path))
+                .map(|path| read.id_of(folder, path)),
         },
         on: !off
             .iter()
@@ -593,8 +611,10 @@ fn edit_rules_json(
     if object == was {
         return Ok(());
     }
+    // As every JSON file the app writes: two spaces a level, line feeds, and
+    // one to end the file — what `NEW_FOLDER_FILE` begins a folder's with.
     let text = serde_json::to_string_pretty(&object).map_err(|e| e.to_string())?;
-    write_file(&path, &text)
+    write_file(&path, &format!("{text}\n"))
 }
 
 /// The entries of a `zencopy.json`'s rules, to change in place — the list
@@ -674,12 +694,13 @@ fn drop_rules_of(object: &mut RulesObject, path: &str) {
 /// with rows for nothing, and neither a copy nor a number key stops on a
 /// prompt that was deleted on purpose.
 pub(crate) fn forget_prompt(app: &tauri::AppHandle, id: &str, home: &Home) -> Result<(), String> {
+    let named = rule_name(&home.path);
     edit_rules_json(&home.folder, |object| {
-        drop_rules_of(object, &home.path);
+        drop_rules_of(object, &named);
         Ok(())
     })?;
     edit_off(app, |off| {
-        off.retain(|off| off.folder != home.folder || off.rule.prompt != home.path);
+        off.retain(|off| off.folder != home.folder || off.rule.prompt != named);
     })?;
     edit_choices(app, |choices| {
         choices.retain(|_, choice| choice.as_deref() != Some(id));
@@ -893,6 +914,17 @@ mod parse_tests {
             .expect("readable")
             .expect("present");
         assert_eq!(object["rules"][0]["prompt"], "a");
+        // As every JSON file the app writes: two spaces a level, line feeds,
+        // and one to end the file.
+        let text = std::fs::read_to_string(&path).expect("read");
+        assert!(
+            text.contains("\"rules\": [\n    {\n      \"prompt\": \"a\"\n    }\n  ]"),
+            "{text:?}"
+        );
+        assert!(
+            text.starts_with("{\n  \"") && text.ends_with("\n}\n") && !text.contains('\r'),
+            "{text:?}"
+        );
         assert_eq!(object["more"], true);
 
         std::fs::write(&path, r#"{ "rules": "none" }"#).expect("write");
@@ -957,14 +989,14 @@ mod parse_tests {
             r#"{
                 "more": true,
                 "rules": [
-                    { "when": { "app_name": "Mail" }, "prompt": "mail/reply" },
+                    { "when": { "app_name": "Mail" }, "prompt": "mail/reply.md" },
                     { "when": { "app_name": "Code" }, "prompt": "zencopy-summarize" }
                 ]
             }"#,
         )
         .expect("valid JSON")
         .expect("not empty");
-        drop_rules_of(&mut object, "mail/reply");
+        drop_rules_of(&mut object, &rule_name("mail/reply"));
         let rules = object["rules"].as_array().expect("rules stay a list");
         assert_eq!(rules.len(), 1);
         assert_eq!(rules[0]["prompt"], "zencopy-summarize");
@@ -1067,11 +1099,13 @@ mod folder_tests {
 
     /// A copy is looked at by the rules of your own folder, then by those of
     /// every other prompt folder in their order, then goes to the prompt its
-    /// kind runs. A rule names a prompt by its path in its own prompt
-    /// folder, or a pre-installed one by its name — nothing else, so a rule
-    /// can run nothing outside its folder: not a prompt of a prompt folder
-    /// inside it either, which is another folder. And where the prompt that
-    /// was to run is not there, nothing runs.
+    /// kind runs. A rule names a prompt by its file in its own prompt
+    /// folder, `.md` and all, or a pre-installed one by its id — nothing
+    /// else, so a rule can run nothing outside its folder: not a prompt of
+    /// a prompt folder inside it either, which is another folder. A file's
+    /// name without its `.md` is no file's, and neither is a label, nor a
+    /// pre-installed prompt's id with `.md` to it. And where the prompt
+    /// that was to run is not there, nothing runs.
     #[test]
     fn rules_run_the_prompts_of_their_own_folder() {
         let dir = crate::config::scratch_dir("rules-folders");
@@ -1079,9 +1113,9 @@ mod folder_tests {
         write_folder(
             &own,
             r#"[
-                { "when": { "app_name": "Mail" }, "prompt": "mine" },
-                { "when": { "app_name": "Elsewhere" }, "prompt": "mail/reply" },
-                { "when": { "app_name": "Inside" }, "prompt": "work/reply" }
+                { "when": { "app_name": "Mail" }, "prompt": "mine.md" },
+                { "when": { "app_name": "Elsewhere" }, "prompt": "mail/reply.md" },
+                { "when": { "app_name": "Inside" }, "prompt": "work/reply.md" }
             ]"#,
         );
         write_prompt(&own.join("mine.md"), "Mine");
@@ -1090,17 +1124,20 @@ mod folder_tests {
         write_folder(
             &team,
             r#"[
-                { "when": { "app_name": "Mail" }, "prompt": "mail/reply" },
-                { "when": { "app_name": "Slack" }, "prompt": "mail/reply" },
+                { "when": { "app_name": "Mail" }, "prompt": "mail/reply.md" },
+                { "when": { "app_name": "Slack" }, "prompt": "mail/reply.md" },
                 { "when": { "app_name": "Notes" }, "prompt": "zencopy-translate" },
                 { "when": { "app_name": "Later" }, "prompt": "zencopy-future" },
-                { "when": { "app_name": "Ghost" }, "prompt": "gone" }
+                { "when": { "app_name": "Ghost" }, "prompt": "gone.md" },
+                { "when": { "app_name": "Bare" }, "prompt": "mail/reply" },
+                { "when": { "app_name": "Label" }, "prompt": "Reply" },
+                { "when": { "app_name": "Dotted" }, "prompt": "zencopy-translate.md" }
             ]"#,
         );
         write_prompt(&team.join("mail/reply.md"), "Reply");
         write_folder(
             &team.join("sales"),
-            r#"[{ "when": { "app_name": "CRM" }, "prompt": "pitch" }]"#,
+            r#"[{ "when": { "app_name": "CRM" }, "prompt": "pitch.md" }]"#,
         );
         write_prompt(&team.join("sales/pitch.md"), "Pitch");
         let roots = [Root::yours(own), Root::added(team)];
@@ -1121,6 +1158,9 @@ mod folder_tests {
                         Some(reply.as_str()),
                         Some(reply.as_str()),
                         Some("zencopy-translate"),
+                        None,
+                        None,
+                        None,
                         None,
                         None
                     ]
@@ -1145,7 +1185,15 @@ mod folder_tests {
             Ok(Some("zencopy-summarize".to_string())),
             "no rule matches: the prompt this kind of copy runs"
         );
-        for missing in ["Later", "Ghost", "Elsewhere", "Inside"] {
+        for missing in [
+            "Later",
+            "Ghost",
+            "Elsewhere",
+            "Inside",
+            "Bare",
+            "Label",
+            "Dotted",
+        ] {
             assert_eq!(
                 run(&rules, &prompts, missing),
                 Err("missing"),
@@ -1166,7 +1214,7 @@ mod folder_tests {
             for root in &roots {
                 write_folder(
                     &root.path,
-                    r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply" }]"#,
+                    r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply.md" }]"#,
                 );
                 write_prompt(&root.path.join("reply.md"), "Reply");
             }
@@ -1198,12 +1246,12 @@ mod folder_tests {
         let (own, team, late) = (dir.join("own"), dir.join("team"), dir.join("late"));
         write_folder(
             &own,
-            r#"[{ "when": { "app_name": "Mail" }, "prompt": "mine" }]"#,
+            r#"[{ "when": { "app_name": "Mail" }, "prompt": "mine.md" }]"#,
         );
         write_prompt(&own.join("mine.md"), "Mine");
         write_folder(
             &late,
-            r#"[{ "when": { "app_name": "Slack" }, "prompt": "reply" }]"#,
+            r#"[{ "when": { "app_name": "Slack" }, "prompt": "reply.md" }]"#,
         );
         write_prompt(&late.join("reply.md"), "Reply");
         std::fs::create_dir_all(dir.join("plain")).expect("mkdir");
@@ -1277,7 +1325,7 @@ mod folder_tests {
     fn a_rule_that_is_off_is_looked_at_by_no_copy() {
         let dir = crate::config::scratch_dir("rules-off");
         let (own, team) = (dir.join("own"), dir.join("team"));
-        let rule = r#"{ "when": { "app_name": "Mail" }, "prompt": "reply" }"#;
+        let rule = r#"{ "when": { "app_name": "Mail" }, "prompt": "reply.md" }"#;
         for folder in [&own, &team] {
             write_folder(folder, &format!("[{rule}]"));
             write_prompt(&folder.join("reply.md"), "Reply");
@@ -1288,7 +1336,7 @@ mod folder_tests {
         let prompts = read_prompts(&folders);
         let off = |folder: &Path, app: &str| {
             serde_json::json!({
-                "folder": folder, "when": { "app_name": app }, "prompt": "reply"
+                "folder": folder, "when": { "app_name": app }, "prompt": "reply.md"
             })
         };
         let run_with = |off: serde_json::Value| {
@@ -1335,9 +1383,9 @@ mod folder_tests {
         write_folder(
             &own,
             r#"[
-                { "when": { "app_name": "Mail" }, "prompt": "mine" },
-                { "when": { "app_name": "Slack" }, "prompt": "gone" },
-                { "when": { "app_name": "Notes" }, "prompt": "gone too" }
+                { "when": { "app_name": "Mail" }, "prompt": "mine.md" },
+                { "when": { "app_name": "Slack" }, "prompt": "gone.md" },
+                { "when": { "app_name": "Notes" }, "prompt": "gone too.md" }
             ]"#,
         );
         write_prompt(&own.join("mine.md"), "Mine");
@@ -1366,7 +1414,7 @@ mod folder_tests {
             count(
                 serde_json::json!({ "text": "deleted", "image": null }),
                 serde_json::json!([
-                    { "folder": own, "when": { "app_name": "Slack" }, "prompt": "gone" }
+                    { "folder": own, "when": { "app_name": "Slack" }, "prompt": "gone.md" }
                 ]),
                 &["mine", "elsewhere"],
             ),

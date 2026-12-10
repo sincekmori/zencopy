@@ -16,7 +16,7 @@
 #
 # It covers every version that left a `version` file in the configuration
 # folder (0.14.0 and later; a folder without one is not touched). Between
-# those versions and this one, three things changed, and they are all this
+# those versions and this one, four things changed, and they are all this
 # script moves:
 #
 #   - rules.json is gone. Its rules ("overrides") are the folder's own now,
@@ -28,9 +28,16 @@
 #     ran it runs that kind's default, a rule that ran it is left out, and
 #     its quick slot goes to a pre-installed prompt that has none. The same
 #     is done for any prompt that is no longer there.
+#   - A rule names a prompt's file with its .md (mail/reply.md), where 0.19.0
+#     wrote the name without it: the rules of prompts\zencopy.json are
+#     renamed, and the ones you turned off with them. The rules of any other
+#     prompt folder - one you added, one inside your own - are that folder's
+#     file's to change: add the .md there, or choose the rule's prompt again
+#     in the settings window.
 #
 # rules.json is deleted once what it says has been moved, and nothing is kept
-# of the files as they were. A second run finds nothing to do.
+# of the files as they were. What is written is JSON as ZenCopy writes it:
+# two spaces a level, and line feeds. A second run finds nothing to do.
 
 $ErrorActionPreference = 'Stop'
 
@@ -108,9 +115,86 @@ function Get-StatedId([string]$path) {
     return $null
 }
 
+# JSON laid out as ZenCopy writes it: two spaces a level, a space after a
+# colon, and line feeds. ConvertTo-Json's own layout is this PowerShell's
+# alone, so it is asked for the text with no layout at all, which is laid out
+# here: outside a string, only the brackets, the commas and the colons count.
+function Format-Json([string]$compact) {
+    $out = New-Object System.Text.StringBuilder
+    $depth = 0
+    $inString = $false
+    for ($at = 0; $at -lt $compact.Length; $at++) {
+        $c = [string]$compact[$at]
+        if ($inString) {
+            [void]$out.Append($c)
+            if ($c -ceq '\') {
+                # What follows a backslash is the string's, a quote too.
+                $at++
+                [void]$out.Append($compact[$at])
+            } elseif ($c -ceq '"') {
+                $inString = $false
+            }
+        } elseif ($c -ceq '"') {
+            $inString = $true
+            [void]$out.Append($c)
+        } elseif ($c -ceq '{' -or $c -ceq '[') {
+            [void]$out.Append($c)
+            $next = [string]$compact[$at + 1]
+            if ($next -ceq '}' -or $next -ceq ']') {
+                # Nothing in it: it stays on its line.
+                [void]$out.Append($next)
+                $at++
+            } else {
+                $depth++
+                [void]$out.Append("`n" + ('  ' * $depth))
+            }
+        } elseif ($c -ceq '}' -or $c -ceq ']') {
+            $depth--
+            [void]$out.Append("`n" + ('  ' * $depth) + $c)
+        } elseif ($c -ceq ',') {
+            [void]$out.Append(",`n" + ('  ' * $depth))
+        } elseif ($c -ceq ':') {
+            [void]$out.Append(': ')
+        } else {
+            [void]$out.Append($c)
+        }
+    }
+    return $out.ToString()
+}
+
 function Write-Object([string]$path, $object) {
-    $text = (ConvertTo-Json -InputObject $object -Depth 64) + "`n"
+    $text = (Format-Json (ConvertTo-Json -InputObject $object -Depth 64 -Compress)) + "`n"
     [System.IO.File]::WriteAllText($path, $text, $utf8)
+}
+
+# What a rule calls a prompt: a file of its folder by the file's name there,
+# .md and all, and a pre-installed prompt - a name of one part under their
+# prefix - by its id. 0.19.0 wrote a file's name without its .md.
+function Get-RuleName([string]$name) {
+    if ($name -cmatch '\Azencopy-[^/]*\z' -or $name.EndsWith('.md', [System.StringComparison]::Ordinal)) {
+        return $name
+    }
+    return "$name.md"
+}
+
+# Have every rule of a list call its prompt that way; how many did not.
+function Rename-In($list) {
+    $renamed = 0
+    foreach ($rule in $list) {
+        if ($rule -isnot [System.Management.Automation.PSCustomObject]) {
+            continue
+        }
+        $ran = $rule.PSObject.Properties['prompt']
+        if ($null -eq $ran -or $ran.Value -isnot [string]) {
+            continue
+        }
+        $name = Get-RuleName $ran.Value
+        if ($name -cne $ran.Value) {
+            $ran.Value = $name
+            $renamed++
+        }
+    }
+    return $renamed
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $config 'version') -PathType Leaf)) {
@@ -194,7 +278,7 @@ if ($rules.State -eq 'ok') {
                     [void]$leftOut.Add($ran.Value)
                     continue
                 }
-                $ran.Value = $nameOf[$ran.Value]
+                $ran.Value = Get-RuleName $nameOf[$ran.Value]
             }
             [void]$moved.Add($rule)
         }
@@ -213,8 +297,21 @@ if ($rules.State -eq 'ok') {
     }
 }
 
-$folderChanged = $moved.Count -gt 0
-if ($folderChanged) {
+# The rules that are there already: 0.19.0's, which name a file without its
+# .md - and the ones you turned off, which the settings keep as the rules say
+# them, whichever folder's they are.
+$renamed = 0
+if ($null -ne $keptRules) {
+    $renamed = Rename-In $keptRules.Value
+}
+$offRenamed = 0
+$keptOff = $settings.Value.PSObject.Properties['rulesOff']
+if ($null -ne $keptOff -and $keptOff.Value -is [array]) {
+    $offRenamed = Rename-In $keptOff.Value
+}
+
+$folderChanged = $moved.Count -gt 0 -or $renamed -gt 0
+if ($moved.Count -gt 0) {
     $all = New-Object System.Collections.ArrayList
     if ($null -ne $keptRules) {
         foreach ($rule in $keptRules.Value) {
@@ -228,7 +325,7 @@ if ($folderChanged) {
 }
 
 # A kind of copy the settings already say something of keeps that.
-$settingsChanged = $false
+$kindsChanged = $false
 $keptChoices = $settings.Value.PSObject.Properties['kindPrompts']
 if ($null -ne $keptChoices -and $keptChoices.Value -is [System.Management.Automation.PSCustomObject]) {
     $choices = $keptChoices.Value
@@ -241,14 +338,16 @@ foreach ($kind in $kinds) {
     }
     # A kind that ran nothing is there with no prompt: null in the file.
     $choices.PSObject.Properties.Add((New-Object System.Management.Automation.PSNoteProperty($kind, $choice[$kind])))
-    $settingsChanged = $true
+    $kindsChanged = $true
 }
-if ($settingsChanged) {
+if ($kindsChanged) {
     $settings.Value | Add-Member -NotePropertyName 'kindPrompts' -NotePropertyValue $choices -Force
 }
 
 # The quick slots: one prompt for each. A slot whose prompt is not there goes
-# to the first pre-installed prompt that is in no slot.
+# to the first pre-installed prompt that is in no slot. A prompt this script
+# cannot see - one in a subfolder, or in a folder you added, which 0.19.0
+# knows by a path - keeps its slot.
 $keptSlots = $settings.Value.PSObject.Properties['quickPrompts']
 if ($null -ne $keptSlots -and $keptSlots.Value -is [array] -and $keptSlots.Value.Count -eq $builtins.Count) {
     $slots = New-Object System.Collections.ArrayList
@@ -260,6 +359,8 @@ if ($null -ne $keptSlots -and $keptSlots.Value -is [array] -and $keptSlots.Value
         }
         if ($nameOf.ContainsKey($slot)) {
             [void]$slots.Add($nameOf[$slot])
+        } elseif ($slot.Contains('/')) {
+            [void]$slots.Add($slot)
         } else {
             [void]$slots.Add($null)
         }
@@ -278,10 +379,11 @@ if ($null -ne $keptSlots -and $keptSlots.Value -is [array] -and $keptSlots.Value
         }
         if (($slots -join "`n") -cne ($keptSlots.Value -join "`n")) {
             $keptSlots.Value = $slots.ToArray()
-            $settingsChanged = $true
+            $kindsChanged = $true
         }
     }
 }
+$settingsChanged = $kindsChanged -or $offRenamed -gt 0
 
 if (-not $rulesThere -and -not $folderChanged -and -not $settingsChanged) {
     Write-Host 'ZenCopy: nothing to migrate. This configuration is in the current shape.'
@@ -308,10 +410,16 @@ if ($rules.State -eq 'ok') {
 if ($rulesThere -and $rules.State -ne 'ok') {
     Write-Host '  rules.json did not read as rules, so it was not in use: deleted'
 }
+if ($renamed -gt 0) {
+    Write-Host "  $renamed rule(s) of prompts\zencopy.json now name their prompt's file with its .md"
+}
+if ($offRenamed -gt 0) {
+    Write-Host "  $offRenamed rule(s) you turned off: renamed the same way"
+}
 foreach ($id in $leftOut) {
     Write-Host "  a rule that ran `"$id`" was left out: that prompt is not there"
 }
-if ($settingsChanged) {
+if ($kindsChanged) {
     Write-Host '  what each kind of copy runs, and the quick slots: now in settings.json'
 }
 Wait-ForReader

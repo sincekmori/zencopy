@@ -1302,7 +1302,7 @@ mod tests {
 
         write_folder(
             &team,
-            r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply" }]"#,
+            r#"[{ "when": { "app_name": "Mail" }, "prompt": "reply.md" }]"#,
         );
         date(&file, ago(30));
         disk.lose(&file);

@@ -12,7 +12,7 @@
 #
 # It covers every version that left a `version` file in the configuration
 # folder (0.14.0 and later; a folder without one is not touched). Between
-# those versions and this one, three things changed, and they are all this
+# those versions and this one, four things changed, and they are all this
 # script moves:
 #
 #   - rules.json is gone. Its rules ("overrides") are the folder's own now,
@@ -24,9 +24,16 @@
 #     ran it runs that kind's default, a rule that ran it is left out, and
 #     its quick slot goes to a pre-installed prompt that has none. The same
 #     is done for any prompt that is no longer there.
+#   - A rule names a prompt's file with its .md (mail/reply.md), where 0.19.0
+#     wrote the name without it: the rules of prompts/zencopy.json are
+#     renamed, and the ones you turned off with them. The rules of any other
+#     prompt folder - one you added, one inside your own - are that folder's
+#     file's to change: add the .md there, or choose the rule's prompt again
+#     in the settings window.
 #
 # rules.json is deleted once what it says has been moved, and nothing is kept
-# of the files as they were. A second run finds nothing to do.
+# of the files as they were. What is written is JSON as ZenCopy writes it:
+# two spaces a level, and line feeds. A second run finds nothing to do.
 
 set -eu
 
@@ -120,6 +127,27 @@ sub stated_id {
     return;
 }
 
+# What a rule calls a prompt: a file of its folder by the file's name there,
+# .md and all, and a pre-installed prompt - a name of one part under their
+# prefix - by its id. 0.19.0 wrote a file's name without its .md.
+sub rule_name {
+    my ($name) = @_;
+    return $name =~ m{\Azencopy-[^/]*\z} || $name =~ /\.md\z/ ? $name : "$name.md";
+}
+
+# Have every rule of a list call its prompt that way; how many did not.
+sub rename_in {
+    my ($rules) = @_;
+    my $renamed = 0;
+    for my $rule (grep { ref eq 'HASH' && defined $_->{prompt} && !ref $_->{prompt} } @$rules) {
+        my $name = rule_name($rule->{prompt});
+        next if $name eq $rule->{prompt};
+        $rule->{prompt} = $name;
+        $renamed++;
+    }
+    return $renamed;
+}
+
 sub write_file {
     my ($path, $text) = @_;
     open(my $out, '>:raw', $path) or die "ZenCopy: cannot write $path ($!)\n";
@@ -175,7 +203,7 @@ if ($rules_state eq 'ok') {
                 push @left_out, $rule->{prompt};
                 next;
             }
-            $rule->{prompt} = $name;
+            $rule->{prompt} = rule_name($name);
         }
         push @moved, $rule;
     }
@@ -191,32 +219,41 @@ if ($rules_state eq 'ok') {
     }
 }
 
-my $folder_changed = @moved > 0;
-$folder->{rules} = [ @{ $folder->{rules} // [] }, @moved ] if $folder_changed;
+# The rules that are there already: 0.19.0's, which name a file without its
+# .md - and the ones you turned off, which the settings keep as the rules say
+# them, whichever folder's they are.
+my $renamed = rename_in($folder->{rules} // []);
+my $off_renamed = ref $settings->{rulesOff} eq 'ARRAY' ? rename_in($settings->{rulesOff}) : 0;
+
+my $folder_changed = @moved > 0 || $renamed > 0;
+$folder->{rules} = [ @{ $folder->{rules} // [] }, @moved ] if @moved;
 
 # A kind of copy the settings already say something of keeps that.
-my $settings_changed = 0;
+my $kinds_changed = 0;
 my $choices = ref $settings->{kindPrompts} eq 'HASH' ? $settings->{kindPrompts} : {};
 for my $kind (grep { exists $choice{$_} && !exists $choices->{$_} } @kinds) {
     $choices->{$kind} = $choice{$kind};
-    $settings_changed = 1;
+    $kinds_changed = 1;
 }
-$settings->{kindPrompts} = $choices if $settings_changed;
+$settings->{kindPrompts} = $choices if $kinds_changed;
 
 # The quick slots: one prompt for each. A slot whose prompt is not there goes
-# to the first pre-installed prompt that is in no slot.
+# to the first pre-installed prompt that is in no slot. A prompt this script
+# cannot see - one in a subfolder, or in a folder you added, which 0.19.0
+# knows by a path - keeps its slot.
 my $slots = $settings->{quickPrompts};
 if (ref $slots eq 'ARRAY' && @$slots == @builtins && !grep { !defined || ref } @$slots) {
-    my @now = map { $name_of{$_} } @$slots;
+    my @now = map { $name_of{$_} // (m{/} ? $_ : undef) } @$slots;
     for my $slot (@now) {
         next if defined $slot;
         ($slot) = grep { my $free = $_; !grep { defined && $_ eq $free } @now } @builtins;
     }
     if (join("\n", @now) ne join("\n", @$slots)) {
         $settings->{quickPrompts} = \@now;
-        $settings_changed = 1;
+        $kinds_changed = 1;
     }
 }
+my $settings_changed = $kinds_changed || $off_renamed > 0;
 
 if (!$rules_there && !$folder_changed && !$settings_changed) {
     print "ZenCopy: nothing to migrate. This configuration is in the current shape.\n";
@@ -239,6 +276,9 @@ print "ZenCopy: migrated.\n";
 printf "  %d rule(s) moved from rules.json to prompts/zencopy.json\n", scalar @moved if $rules_state eq 'ok';
 print "  rules.json did not read as rules, so it was not in use: deleted\n"
     if $rules_there && $rules_state ne 'ok';
+printf "  %d rule(s) of prompts/zencopy.json now name their prompt's file with its .md\n", $renamed
+    if $renamed;
+printf "  %d rule(s) you turned off: renamed the same way\n", $off_renamed if $off_renamed;
 print '  a rule that ran "', encode('UTF-8', $_), "\" was left out: that prompt is not there\n" for @left_out;
-print "  what each kind of copy runs, and the quick slots: now in settings.json\n" if $settings_changed;
+print "  what each kind of copy runs, and the quick slots: now in settings.json\n" if $kinds_changed;
 PERL

@@ -7,7 +7,9 @@ use crate::config::{store_edit, store_value, write_file};
 use crate::folders::{COPY_IS_FIXED, Disk, OnDisk, as_file_name, own_root, text_in, too_large};
 use crate::library::{self, FolderRead, RootRead, Seen, prompt_folder, prompt_folders};
 use crate::repositories::{name_of, stale};
-use crate::rules::{FolderRules, by_kind, forget_prompt, kind_choices, rules_in_folder, rules_off};
+use crate::rules::{
+    FolderRules, by_kind, forget_prompt, kind_choices, rule_name, rules_in_folder, rules_off,
+};
 use crate::shell::{file_dialog, reveal};
 use crate::{OrLog, off_runtime, warn_once};
 use std::collections::HashMap;
@@ -355,8 +357,9 @@ fn in_a_file<'a>(prompts: &'a [Prompt], id: &str) -> Result<(&'a Prompt, &'a Hom
 /// list. `folder` is what the prompt is listed under (`Home::listed`), `dir`
 /// the prompt folder it belongs to — which is what the windows tell folders
 /// apart by, two of them being free to have one name — and `path` what a
-/// rule of that folder names it by. A pre-installed prompt belongs to no
-/// folder, and is named by its id in every folder. `fixed` says that the
+/// rule of that folder names it by: its file there, `.md` and all
+/// (`rules::rule_name`). A pre-installed prompt belongs to no folder, and
+/// is named by its id in every folder. `fixed` says that the
 /// prompt is not to be changed from the app — a pre-installed one, which
 /// ships with it, and one of a repository's copy, which is changed in the
 /// repository: the windows show such a prompt to read.
@@ -385,7 +388,7 @@ impl From<Prompt> for PromptInfo {
         let (dir, path, folder) = match prompt.home {
             Some(home) => (
                 Some(home.folder.to_string_lossy().into_owned()),
-                home.path,
+                rule_name(&home.path),
                 home.listed,
             ),
             None => (None, prompt.id.clone(), None),
@@ -1046,17 +1049,27 @@ mod tests {
         assert_eq!(
             read,
             [
-                listed("mine".to_string(), "Mine", "mine", None),
-                listed("work/reply".to_string(), "My reply", "reply", Some("work")),
+                listed("mine".to_string(), "Mine", "mine.md", None),
+                listed(
+                    "work/reply".to_string(),
+                    "My reply",
+                    "reply.md",
+                    Some("work")
+                ),
                 listed(
                     theirs("mail/zencopy-digest"),
                     "Digest",
-                    "mail/zencopy-digest",
+                    "mail/zencopy-digest.md",
                     Some("team")
                 ),
-                listed(theirs("reply"), "Their reply", "reply", Some("team")),
-                listed(theirs("stated"), "stated", "stated", Some("team")),
-                listed(theirs("sales/pitch"), "Pitch", "pitch", Some("team/sales")),
+                listed(theirs("reply"), "Their reply", "reply.md", Some("team")),
+                listed(theirs("stated"), "stated", "stated.md", Some("team")),
+                listed(
+                    theirs("sales/pitch"),
+                    "Pitch",
+                    "pitch.md",
+                    Some("team/sales")
+                ),
             ]
         );
         let builtin = PromptInfo::from(all[0].clone());

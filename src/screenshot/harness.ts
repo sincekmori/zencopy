@@ -326,6 +326,9 @@ function allPrompts(): PromptInfo[] {
       folder.prompts.map((prompt) => ({
         ...prompt,
         id: `${folder.path}/${prompt.path}`,
+        // What a rule of the folder calls it: its file there, `.md` and all
+        // (`rule_name` in rules.rs).
+        path: `${prompt.path}.md`,
         role: null,
         roles: ["default"],
         folder: folder.title,
@@ -358,8 +361,8 @@ function folderRoots(): FolderRoot[] {
         if (BUILTIN_IDS.includes(name)) {
           return name;
         }
-        const own = folder.prompts.some((prompt) => prompt.path === name);
-        return own ? `${folder.path}/${name}` : null;
+        const own = folder.prompts.find((prompt) => `${prompt.path}.md` === name);
+        return own === undefined ? null : `${folder.path}/${own.path}`;
       };
       const listed = folder.state !== "away" && folder.state !== "plain";
       const itself = {
