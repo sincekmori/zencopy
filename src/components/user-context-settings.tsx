@@ -12,13 +12,17 @@ const log = createLogger("user-context");
 /** "About you": one free-form multiline self-description, sent with every
  *  prompt run (appended to the instructions, see llm-impl). One field on
  *  purpose — people describe themselves better in their own words than in a
- *  form, and the model reads prose natively. */
+ *  form, and the model reads prose natively. What it says is a file of the
+ *  user's (user-context.md, beside the settings store), which they may as well
+ *  write in an editor: the field shows the file and saves into it. */
 /** How long each example persona stays on screen before the next rotates in. */
 const PLACEHOLDER_ROTATION_MS = 6000;
 
 export function UserContextSettings(): React.JSX.Element {
   const t = useT();
   const [text, setText] = useState("");
+  // What the file said when it was last read or written here.
+  const [stored, setStored] = useState("");
   // Which confirmation the footer shows — saving and clearing each get their
   // own words, so the user knows exactly which prompt just took effect.
   const [confirmation, setConfirmation] = useState<"saved" | "cleared" | undefined>(undefined);
@@ -31,25 +35,32 @@ export function UserContextSettings(): React.JSX.Element {
   // Which example persona the (empty) field is currently showing.
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
 
+  // The field follows the file whenever the window opens — the file may
+  // have been written elsewhere since — unless something typed here still
+  // waits to be saved: that stays.
+  const open = useWindowOpen();
   useEffect(() => {
+    if (!open) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
-      const stored = await getUserContext();
+      const now = await getUserContext();
       if (!cancelled) {
-        setText(stored);
+        setText((typed) => (typed === stored ? now : typed));
+        setStored(now);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [open, stored]);
 
   // Rotate the example personas while the field is empty (a placeholder is
   // only visible then) and the window is open — it lives on hidden for as
   // long as the app runs, and a timer there would wake it every few seconds
   // for nobody. The timer pauses as soon as the user types.
   const empty = text === "";
-  const open = useWindowOpen();
   useEffect(() => {
     if (!empty || !open) {
       return;
@@ -68,9 +79,14 @@ export function UserContextSettings(): React.JSX.Element {
     ];
 
   const save = (): void => {
+    // The field takes what the file now says, the blank space around the
+    // text gone, so that it follows the file again from here.
+    const saved = text.trim();
     void (async () => {
       try {
-        await setUserContext(text.trim());
+        await setUserContext(saved);
+        setText(saved);
+        setStored(saved);
         setConfirmation("saved");
       } catch (error) {
         log.error("saving the user context failed", error);
@@ -87,6 +103,7 @@ export function UserContextSettings(): React.JSX.Element {
     void (async () => {
       try {
         await setUserContext("");
+        setStored("");
         setConfirmation("cleared");
       } catch (error) {
         log.error("clearing the user context failed", error);

@@ -31,7 +31,8 @@ mod windows;
 use crate::attachments::read_capture_files;
 use crate::capture::{build_capture_payload, source_preview};
 use crate::config::{
-    STORE_FILE, config_base, read_catalog, reset_all_settings, store_value, write_catalog,
+    STORE_FILE, config_base, read_catalog, read_user_context, reset_all_settings, store_value,
+    write_catalog, write_user_context,
 };
 use crate::folders::{
     add_prompt_folder, add_prompt_repository, make_prompt_folder_at, move_prompt_folder,
@@ -355,6 +356,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_catalog,
             write_catalog,
+            read_user_context,
+            write_user_context,
             read_capture_files,
             list_prompts_ui,
             save_prompt,
@@ -932,6 +935,23 @@ mod ts_mirror_tests {
             assert!(
                 CAPTURE_TS.contains(&format!("\"{sentinel}\"")),
                 "sentinel '{sentinel}' missing from capture.ts"
+            );
+        }
+    }
+
+    /// The migration scripts move what the user says of themselves into the
+    /// file the app reads: they name it as Rust does.
+    #[test]
+    fn the_migration_scripts_name_the_user_s_file_as_the_app_does() {
+        let named = crate::config::USER_CONTEXT_FILE;
+        let scripts = [
+            include_str!("../../scripts/migrate-config.sh"),
+            include_str!("../../scripts/migrate-config.ps1"),
+        ];
+        for script in scripts {
+            assert!(
+                script.contains(&format!("/{named}\"")) || script.contains(&format!("'{named}'")),
+                "a migration script must write {named}"
             );
         }
     }

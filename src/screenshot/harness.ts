@@ -149,6 +149,9 @@ harnessHost.__zencopyHarness = harness;
 const { autostart: autostartOn, ...seededSettings } = harness.settings ?? {};
 Object.assign(storeData, seededSettings);
 
+/** What the mock's user-context.md says (`read_user_context`). */
+let userContext = "";
+
 /** What `read_catalog` returns: the seeded catalog, else the empty object
  *  the app reads as "nothing configured" (its Not-configured state). */
 function catalogText(): string {
@@ -499,6 +502,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   read_usage_stats: () => [],
   read_catalog: () => catalogText(),
+  // What the user says of themselves is a file of theirs: nothing here until
+  // the settings window writes it.
+  read_user_context: () => userContext,
+  write_user_context: (args) => {
+    userContext = (args["text"] as string).trim();
+    return null;
+  },
   app_info: () => ({
     name: "ZenCopy",
     version,

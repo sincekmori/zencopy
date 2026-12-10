@@ -323,8 +323,9 @@ export async function streamPrompt(
   const [instructions, prompt, userContext, resolved] = await Promise.all([
     liquid.parseAndRender(input.instructions, vars),
     liquid.parseAndRender(input.prompt, vars),
-    // Read fresh per run, so a just-saved profile applies without any event
-    // plumbing (a settings-store read is one cheap IPC round trip).
+    // Read fresh per run, so what the user just wrote of themselves — in the
+    // settings window or in the file itself — applies without any event
+    // plumbing (a small file of the app's own, one IPC round trip).
     getUserContext(),
     catalog(),
   ]);

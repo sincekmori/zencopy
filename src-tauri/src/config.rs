@@ -234,6 +234,70 @@ pub(crate) fn write_catalog(app: tauri::AppHandle, json: String) -> Result<(), S
     write_file(&config_dir(&app)?.join(CATALOG_FILE), &json)
 }
 
+/// What the user says of themselves — "About you" in the settings window —
+/// is one Markdown file beside the settings store: theirs to write in that
+/// window or in any editor, and read anew for every run, whose instructions
+/// it is sent with (`composeInstructions` in src/lib/protocol.ts). No setting
+/// holds it.
+pub(crate) const USER_CONTEXT_FILE: &str = "user-context.md";
+
+fn user_context_file(handle: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let beside_the_store = handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(beside_the_store.join(USER_CONTEXT_FILE))
+}
+
+/// What the file at `file` says of the user: all of its text, without the
+/// byte-order mark an editor may have put first and without the blank space
+/// around it — and nothing, where there is no file.
+fn user_context_at(file: &Path) -> Result<String, String> {
+    match std::fs::read(file) {
+        Ok(bytes) => {
+            let text =
+                String::from_utf8(bytes).map_err(|error| format!("is not text ({error})"))?;
+            Ok(text.trim_start_matches('\u{feff}').trim().to_string())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(format!("cannot be read ({error})")),
+    }
+}
+
+/// Have the file at `file` say `text` of the user — with line feeds, and one
+/// to end it — or be gone, where there is nothing to say.
+fn write_user_context_at(file: &Path, text: &str) -> Result<(), String> {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = text.trim();
+    if text.is_empty() {
+        return match std::fs::remove_file(file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        };
+    }
+    write_file(file, &format!("{text}\n"))
+}
+
+/// What the user says of themselves, as their file has it right now. A file
+/// that cannot be read, or is no text, says nothing, with a trace: a run
+/// goes on without it rather than fail for it.
+#[tauri::command]
+pub(crate) fn read_user_context(app: tauri::AppHandle) -> String {
+    let said = user_context_file(&app).and_then(|file| user_context_at(&file));
+    said.unwrap_or_else(|reason| {
+        crate::warn_once(format!(
+            "{USER_CONTEXT_FILE} {reason}: nothing is said of the user"
+        ));
+        String::new()
+    })
+}
+
+/// Have the user's file say `text` — the settings window's "About you".
+/// What it says is the user's own and is never logged.
+#[tauri::command]
+pub(crate) fn write_user_context(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    write_user_context_at(&user_context_file(&app)?, &text)?;
+    log::info!("{USER_CONTEXT_FILE} written");
+    Ok(())
+}
+
 /// A directory of its own for a test to write in: under the system's temp
 /// dir, named for the test and this process, and not there yet.
 #[cfg(test)]
@@ -241,6 +305,48 @@ pub(crate) fn scratch_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("zencopy-{name}-test-{}", std::process::id()));
     remove_dir_sparing(&dir, None).expect("what an earlier run left there can be removed");
     dir
+}
+
+#[cfg(test)]
+mod user_context_tests {
+    use super::{USER_CONTEXT_FILE, scratch_dir, user_context_at, write_user_context_at};
+
+    /// The file says what the user wrote in it, in the settings window or in
+    /// an editor: no file says nothing, an editor's byte-order mark and the
+    /// blank space around the text are not part of it, and what the window
+    /// writes has line feeds and one to end it. Nothing to say is no file.
+    #[test]
+    fn the_file_says_what_the_user_wrote() {
+        let dir = scratch_dir("user-context");
+        let file = dir.join(USER_CONTEXT_FILE);
+        assert_eq!(user_context_at(&file), Ok(String::new()), "no file");
+
+        assert_eq!(
+            write_user_context_at(&file, "  I write Rust.\r\nShort answers.\r\n\r\n"),
+            Ok(())
+        );
+        let written = std::fs::read_to_string(&file).expect("written");
+        assert_eq!(written, "I write Rust.\nShort answers.\n");
+        assert_eq!(
+            user_context_at(&file),
+            Ok("I write Rust.\nShort answers.".to_string())
+        );
+
+        std::fs::write(&file, "\u{feff}\n\n  From an editor.  \r\n").expect("write");
+        assert_eq!(user_context_at(&file), Ok("From an editor.".to_string()));
+        std::fs::write(&file, [0xff, 0xfe, 0x00]).expect("write");
+        assert!(user_context_at(&file).is_err(), "not text");
+
+        assert_eq!(write_user_context_at(&file, " \n"), Ok(()));
+        assert!(!file.exists(), "nothing to say is no file");
+        assert_eq!(
+            write_user_context_at(&file, ""),
+            Ok(()),
+            "and no file to remove is fine"
+        );
+
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
 }
 
 #[cfg(test)]

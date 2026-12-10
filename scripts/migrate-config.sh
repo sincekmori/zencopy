@@ -12,7 +12,7 @@
 #
 # It covers every version that left a `version` file in the configuration
 # folder (0.14.0 and later; a folder without one is not touched). Between
-# those versions and this one, four things changed, and they are all this
+# those versions and this one, five things changed, and they are all this
 # script moves:
 #
 #   - rules.json is gone. Its rules ("overrides") are the folder's own now,
@@ -30,6 +30,10 @@
 #     prompt folder - one you added, one inside your own - are that folder's
 #     file's to change: add the .md there, or choose the rule's prompt again
 #     in the settings window.
+#   - What you say of yourself ("About you") is a file of its own, user-context.md
+#     beside settings.json, where settings.json kept it (userContext): the
+#     text is moved there. Where that file is there already, settings.json
+#     is left as it is.
 #
 # rules.json is deleted once what it says has been moved, and nothing is kept
 # of the files as they were. What is written is JSON as ZenCopy writes it:
@@ -158,6 +162,7 @@ sub write_file {
 my $rules_file = "$config/rules.json";
 my $folder_file = "$config/prompts/zencopy.json";
 my $settings_file = "$data/settings.json";
+my $context_file = "$data/user-context.md";
 
 # What every prompt that is there was known by, and what it is known by now:
 # its file's name. The earlier versions read the files in the order of their
@@ -253,7 +258,20 @@ if (ref $slots eq 'ARRAY' && @$slots == @builtins && !grep { !defined || ref } @
         $kinds_changed = 1;
     }
 }
-my $settings_changed = $kinds_changed || $off_renamed > 0;
+
+# What you say of yourself: a file of its own now, with line feeds and one to
+# end it. Where the file is there already, the settings keep what they say.
+my $context;
+my $context_dropped = 0;
+if (defined $settings->{userContext} && !ref $settings->{userContext}) {
+    my $text = $settings->{userContext} =~ s/\r\n?/\n/gr =~ s/\A[ \t\n]+|[ \t\n]+\z//gr;
+    if (!length $text || !-e $context_file) {
+        $context = $text if length $text;
+        delete $settings->{userContext};
+        $context_dropped = 1;
+    }
+}
+my $settings_changed = $kinds_changed || $off_renamed > 0 || $context_dropped;
 
 if (!$rules_there && !$folder_changed && !$settings_changed) {
     print "ZenCopy: nothing to migrate. This configuration is in the current shape.\n";
@@ -266,6 +284,7 @@ if ($folder_changed) {
 }
 if ($settings_changed) {
     mkdir $data if !-d $data;
+    write_file($context_file, encode('UTF-8', "$context\n")) if defined $context;
     write_file($settings_file, $json->encode($settings));
 }
 if ($rules_there) {
@@ -281,4 +300,5 @@ printf "  %d rule(s) of prompts/zencopy.json now name their prompt's file with i
 printf "  %d rule(s) you turned off: renamed the same way\n", $off_renamed if $off_renamed;
 print '  a rule that ran "', encode('UTF-8', $_), "\" was left out: that prompt is not there\n" for @left_out;
 print "  what each kind of copy runs, and the quick slots: now in settings.json\n" if $kinds_changed;
+print "  what you say of yourself (About you): now in user-context.md, beside settings.json\n" if defined $context;
 PERL

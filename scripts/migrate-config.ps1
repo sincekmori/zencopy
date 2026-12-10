@@ -16,7 +16,7 @@
 #
 # It covers every version that left a `version` file in the configuration
 # folder (0.14.0 and later; a folder without one is not touched). Between
-# those versions and this one, four things changed, and they are all this
+# those versions and this one, five things changed, and they are all this
 # script moves:
 #
 #   - rules.json is gone. Its rules ("overrides") are the folder's own now,
@@ -34,6 +34,10 @@
 #     prompt folder - one you added, one inside your own - are that folder's
 #     file's to change: add the .md there, or choose the rule's prompt again
 #     in the settings window.
+#   - What you say of yourself ("About you") is a file of its own, user-context.md
+#     beside settings.json, where settings.json kept it (userContext): the
+#     text is moved there. Where that file is there already, settings.json
+#     is left as it is.
 #
 # rules.json is deleted once what it says has been moved, and nothing is kept
 # of the files as they were. What is written is JSON as ZenCopy writes it:
@@ -208,6 +212,7 @@ $promptsDir = Join-Path $config 'prompts'
 $rulesFile = Join-Path $config 'rules.json'
 $folderFile = Join-Path $promptsDir 'zencopy.json'
 $settingsFile = Join-Path $data 'settings.json'
+$contextFile = Join-Path $data 'user-context.md'
 
 # What every prompt that is there was known by, and what it is known by now:
 # its file's name. The earlier versions read the files in the order of their
@@ -383,7 +388,23 @@ if ($null -ne $keptSlots -and $keptSlots.Value -is [array] -and $keptSlots.Value
         }
     }
 }
-$settingsChanged = $kindsChanged -or $offRenamed -gt 0
+
+# What you say of yourself: a file of its own now, with line feeds and one to
+# end it. Where the file is there already, the settings keep what they say.
+$context = $null
+$contextDropped = $false
+$keptContext = $settings.Value.PSObject.Properties['userContext']
+if ($null -ne $keptContext -and $keptContext.Value -is [string]) {
+    $text = ($keptContext.Value -replace "`r`n?", "`n").Trim([char[]]" `t`n")
+    if ($text.Length -eq 0 -or -not (Test-Path -LiteralPath $contextFile)) {
+        if ($text.Length -gt 0) {
+            $context = $text
+        }
+        $settings.Value.PSObject.Properties.Remove('userContext')
+        $contextDropped = $true
+    }
+}
+$settingsChanged = $kindsChanged -or $offRenamed -gt 0 -or $contextDropped
 
 if (-not $rulesThere -and -not $folderChanged -and -not $settingsChanged) {
     Write-Host 'ZenCopy: nothing to migrate. This configuration is in the current shape.'
@@ -397,6 +418,9 @@ if ($folderChanged) {
 }
 if ($settingsChanged) {
     [void](New-Item -ItemType Directory -Path $data -Force)
+    if ($null -ne $context) {
+        [System.IO.File]::WriteAllText($contextFile, $context + "`n", $utf8)
+    }
     Write-Object $settingsFile $settings.Value
 }
 if ($rulesThere) {
@@ -421,5 +445,8 @@ foreach ($id in $leftOut) {
 }
 if ($kindsChanged) {
     Write-Host '  what each kind of copy runs, and the quick slots: now in settings.json'
+}
+if ($null -ne $context) {
+    Write-Host '  what you say of yourself (About you): now in user-context.md, beside settings.json'
 }
 Wait-ForReader

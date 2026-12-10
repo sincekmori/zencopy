@@ -111,6 +111,8 @@ Settings split into two layers:
   - `prompts/zencopy.json` — the file that makes the folder a prompt folder, and holds its rules: `{ "rules": [{ "when": { … }, "prompt": "mail/reply.md" }] }`, the first one that matches a copy deciding which prompt runs.
     A rule names a file of its own folder, `.md` and all — or a pre-installed prompt by its id (`zencopy-translate`), the one name without `.md`.
     What runs when none matches is chosen per kind of copy in Settings → Prompts.
+  - `user-context.md` — what you say of yourself ("About you" in Settings → AI): one Markdown file, all of whose text goes with every run's instructions.
+    It lies beside the settings store (`settings.json`), in the app's data dir: the config dir on macOS and Windows, `~/.local/share/app.zencopy/` on Linux.
 
 A prompt folder can be shared: put prompts and a `zencopy.json` in a folder the others can reach too — one a file sync service shares, one on a network drive, a git checkout — and whoever adds it in Settings → Prompts → Add folder gets them and follows your changes.
 Whether they can change its prompts and rules from the settings window is for the share to say: a folder shared to be read refuses.

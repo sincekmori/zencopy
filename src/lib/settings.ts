@@ -206,17 +206,20 @@ export function setQuickPrompts(ids: string[]): Promise<void> {
   return invoke("set_quick_prompts", { ids });
 }
 
-const USER_CONTEXT_KEY = "userContext";
-
 /** The user's self-description (one free-form multiline text), appended to
  *  every prompt run's instructions so results fit who is asking — role,
- *  expertise, taste. Empty means "say nothing about me". */
+ *  expertise, taste. Empty means "say nothing about me". No setting holds
+ *  it: it is a Markdown file of the user's beside the settings store
+ *  (user-context.md, Rust's `USER_CONTEXT_FILE`), theirs to write in the
+ *  settings window or in any editor, so it is asked for where it is needed
+ *  and never kept. */
 export function getUserContext(): Promise<string> {
-  return readSetting(USER_CONTEXT_KEY, z.string(), "");
+  return invokeChecked("read_user_context", z.string());
 }
 
-export async function setUserContext(text: string): Promise<void> {
-  await writeSetting(USER_CONTEXT_KEY, text);
+/** Have the user's file say `text`; nothing to say removes the file. */
+export function setUserContext(text: string): Promise<void> {
+  return invoke("write_user_context", { text });
 }
 
 const WELCOME_KEY = "welcomeSeen";

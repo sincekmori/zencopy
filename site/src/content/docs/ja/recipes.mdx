@@ -30,6 +30,8 @@ ZenCopy は、ユーザーごとのアプリ設定ディレクトリにあるフ
 
 {/* 要修正: rules.json は廃止した。ルールは prompts/zencopy.json の "rules" に書く（{ "rules": [{ "when": {…}, "prompt": "…" }] }。1 件の形は以前の overrides と同じ）。zencopy.json は「このフォルダはプロンプトのフォルダ」という印でもあり、既定のフォルダ（設定フォルダの prompts/ を、設定画面ではこう呼ぶ）の分はアプリが起動時に作る（中身は { "rules": [] }）。種類ごとの割り当て（text / image / files の行）はファイルから無くなり、設定画面で選ぶ（settings.json の kindPrompts に入る）。上の表、このページの rules.json の節（見出しと、アンカー rules-json-file、configuration 側の rulesjson）、ページの description を直す。あわせて prompts/ はサブフォルダの中の .md も読むようになった（表の `prompts/*.md` の書き方も直す）。「rules.json があれば既定と合成されず丸ごと置き換わる」の説明は当てはまらなくなった: 割り当ては種類ごとで、選んでいなければ既定（text は要約、image と files は解説）、「実行しない」を選べば実行しない。 */}
 
+{/* 要追記: 読まれるファイルが 1 つ増えた。表に足す: user-context.md（「あなたについて」の中身。Markdown の 1 ファイルで、フロントマターは無く、ファイル全体がそのまま AI への指示に添えられる。編集が反映されるのは次の C+C から）。置き場所はほかのファイルと違って settings.json と同じフォルダ（macOS と Windows では設定フォルダと同じ場所、Linux では ~/.local/share/app.zencopy/）。冒頭の「読まれるファイルは 3 つ」も直す。 */}
+
 `ai-sdk-catalog.json` だけタイミングが違うのは、読み込んだ内容をメモリに保持し、設定画面の保存を合図に捨てるからです。
 `rules.json` と `prompts/` は、<CopyTwice /> のたびに読み直されます。
 
