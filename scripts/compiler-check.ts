@@ -77,7 +77,7 @@ const skipped = results.flatMap((result) => result.skipped);
 if (skipped.length > 0) {
   console.error(skipped.join("\n"));
   console.error(
-    `\nThe React Compiler gave up at the ${skipped.length} place(s) above; the components and hooks they are in now run unmemoized — see "React" in AGENTS.md for what it cannot compile and how to write around it.`,
+    `\nThe React Compiler gave up at the ${skipped.length} place(s) above; the components and hooks they are in now run unmemoized — see "What trips a change" in AGENTS.md for what it cannot compile and how to write around it.`,
   );
   process.exit(1);
 }

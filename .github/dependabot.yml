@@ -22,7 +22,7 @@ updates:
         - ai-sdk-ping
     ignore:
       # The React Compiler is built against Babel 7 and, under Babel 8, skips
-      # components without a word (react/react#36868; AGENTS.md, React).
+      # components without a word (react/react#36868; AGENTS.md).
       - dependency-name: "@babel/core"
         update-types: ["version-update:semver-major"]
     groups:
