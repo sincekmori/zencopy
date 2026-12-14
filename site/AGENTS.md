@@ -3,6 +3,7 @@
 The homepage and the docs (zencopy.app): Astro + Starlight, deployed via Cloudflare Workers.
 The repo's notes are in [AGENTS.md](../AGENTS.md); these are the rules of the docs' prose and pictures, which no code states.
 No workflow builds the site, so check a change to it with `bun run --cwd site build`: the links validator runs only there.
+What the Worker does — the redirect at `/`, a page as Markdown — is not in `astro dev`: check it on the built site with `bunx wrangler dev` in `site/` (`curl -H 'Accept: text/markdown' localhost:8787/ja/getting-started/`).
 
 ## Writing and translating the docs
 

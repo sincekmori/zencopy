@@ -101,7 +101,13 @@
   },
   "overrides": [
     {
-      "files": ["*.config.ts", "vite.config.ts", "scripts/**/*.ts", "site/src/lib/capture.ts"],
+      "files": [
+        "*.config.ts",
+        "vite.config.ts",
+        "scripts/**/*.ts",
+        "site/src/lib/capture.ts",
+        "site/src/lib/markdown-twins.ts"
+      ],
       "rules": {
         "import/no-nodejs-modules": "off"
       }

@@ -7,6 +7,7 @@ import { remarkHeadingId } from "remark-custom-heading-id";
 import starlightLinksValidator from "starlight-links-validator";
 import starlightLlmsTxt from "starlight-llms-txt";
 import { LANDING_LOCALES } from "./src/components/landing-copy.ts";
+import { markdownTwins } from "./src/lib/markdown-twins.ts";
 
 // A soft line break inside a paragraph renders as a space. Between English
 // words that is the point; after a Japanese (or Chinese) sentence it is a
@@ -466,5 +467,8 @@ export default defineConfig({
       // build time (never committed), so LLMs can read the docs as Markdown.
       plugins: [starlightLlmsTxt(), starlightLinksValidator()],
     }),
+    // …/index.md beside every page's index.html, for the readers that ask
+    // for Markdown (src/lib/markdown-twins.ts; the Worker hands it out).
+    markdownTwins(),
   ],
 });
