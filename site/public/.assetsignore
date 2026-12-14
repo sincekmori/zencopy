@@ -1,0 +1,3 @@
+# What Finder leaves in any folder it has shown. Git ignores it, so it is on
+# the machine that deploys — and the build copies this folder whole.
+.DS_Store
