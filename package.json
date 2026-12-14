@@ -60,7 +60,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint-plugin-import-zod": "^1.2.1",
-    "knip": "^6.55.0",
+    "knip": "^6.56.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tailwindcss": "^1.17.3",
