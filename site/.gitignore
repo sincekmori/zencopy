@@ -2,7 +2,8 @@
 dist/
 # generated types
 .astro/
-# what `wrangler dev` keeps while the Worker runs locally
+# what `cf` builds for the Worker (worker/), and what running it locally keeps
+.cloudflare/
 .wrangler/
 
 # dependencies

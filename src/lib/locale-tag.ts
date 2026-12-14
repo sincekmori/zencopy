@@ -6,7 +6,7 @@
  * `codes` spells them.
  *
  * One definition for the app's language detection (messages/index.ts) and
- * the site's negotiation of "/" (site/worker.ts); `locale_from_tag` in
+ * the site's negotiation of "/" (site/worker/index.ts); `locale_from_tag` in
  * src-tauri/src/tray.rs mirrors it — keep them in step.
  */
 export function matchLocaleTag<Code extends string>(

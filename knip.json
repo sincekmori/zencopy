@@ -6,6 +6,9 @@
     },
     "site": {
       "entry": ["src/scripts/*.ts"]
+    },
+    "site/worker": {
+      "entry": ["index.ts", "cloudflare.config.ts"]
     }
   }
 }

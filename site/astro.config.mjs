@@ -234,7 +234,7 @@ export default defineConfig({
         },
       ],
       // No root locale: every app locale lives under /<code>/, and the bare /
-      // is answered by the Cloudflare Worker (worker.ts) with a 302 to the
+      // is answered by the Cloudflare Worker (worker/index.ts) with a 302 to the
       // locale matching the visitor's Accept-Language.
       defaultLocale: "en",
       locales,

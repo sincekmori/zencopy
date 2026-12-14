@@ -3,10 +3,13 @@
 // elegant side, case by case. TypeScript in frontmatter and the lone .ts file
 // are oxlint's job (run from the repo root) — eslint only looks at .astro.
 import tsParser from "@typescript-eslint/parser";
+import { includeIgnoreFile } from "eslint/config";
 import { configs } from "eslint-plugin-astro";
 
 const config = [
-  { ignores: ["dist/", "node_modules/", ".astro/"] },
+  // What git ignores here — what is built, generated or installed — is
+  // nothing to lint.
+  includeIgnoreFile(`${import.meta.dirname}/.gitignore`),
   ...configs["flat/all"],
   ...configs["flat/jsx-a11y-strict"],
   {

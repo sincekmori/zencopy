@@ -21,7 +21,7 @@ import { unified } from "unified";
  *  component needs a second, Markdown rendering kept beside its first.
  *
  *  Two things lead to a twin. A request that asks for Markdown
- *  (`Accept: text/markdown`) is answered with it by the Worker (worker.ts);
+ *  (`Accept: text/markdown`) is answered with it by the Worker (worker/index.ts);
  *  and each page names its twin in a `<link rel="alternate">`, written into
  *  its head here, which is how an agent that sends no such header finds it. */
 export function markdownTwins(): AstroIntegration {

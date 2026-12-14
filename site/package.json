@@ -2,13 +2,16 @@
   "name": "zencopy-site",
   "version": "0.0.1",
   "private": true,
+  "workspaces": [
+    "worker"
+  ],
   "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "deploy": "astro build && wrangler deploy",
+    "deploy": "astro build && bun run --cwd worker deploy",
     "lint": "eslint --max-warnings 0 . && astro check",
     "format": "prettier --write \"src/**/*.astro\"",
     "format:check": "prettier --check \"src/**/*.astro\""
@@ -40,7 +43,6 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
-    "typescript": "^6",
-    "wrangler": "^4.173.1"
+    "typescript": "^6"
   }
 }

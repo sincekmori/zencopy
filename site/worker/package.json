@@ -1,0 +1,14 @@
+{
+  "name": "zencopy-site-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "cf build && vite preview",
+    "deploy": "cf deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
+    "vite": "^8.4.2"
+  }
+}

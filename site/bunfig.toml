@@ -1,0 +1,6 @@
+[install]
+# The Worker (worker/) makes this folder a workspace, and for a workspace
+# bun lays node_modules out in isolation: a package then reaches only what it
+# names itself. The built site loads its Markdown compiler's native binding
+# by name from dist/, which names nothing — so the flat layout stays.
+linker = "hoisted"

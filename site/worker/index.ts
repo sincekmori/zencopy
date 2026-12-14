@@ -9,14 +9,14 @@
 //
 // A page is also to be had as Markdown, at the page's own address: a request
 // that asks for it (`Accept: text/markdown`, which coding agents send) gets
-// the twin the build wrote beside the page (src/lib/markdown-twins.ts) in
+// the twin the build wrote beside the page (../src/lib/markdown-twins.ts) in
 // place of the HTML. Which of the two a page's address answers with depends
 // on the request alone, and both say so (`Vary: Accept`).
 //
 // Every other path is served from the built assets as it is, including
-// Starlight's 404 page (`not_found_handling` in wrangler.jsonc).
-import { matchLocaleTag } from "../src/lib/locale-tag.ts";
-import { LANDING_LOCALES } from "./src/components/landing-copy.ts";
+// Starlight's 404 page (`notFoundHandling` in cloudflare.config.ts).
+import { matchLocaleTag } from "../../src/lib/locale-tag.ts";
+import { LANDING_LOCALES } from "../src/components/landing-copy.ts";
 
 // Every locale INCLUDING en: the old client-side picker excluded en from the
 // candidates, so a visitor preferring English with a supported second
