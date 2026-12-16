@@ -47,9 +47,7 @@ async function sectionsOf(href: string): Promise<MarkdownHeading[]> {
 const links = await Promise.all(
   sidebar.map(async (entry) => {
     if (entry.type !== "link") {
-      throw new Error(
-        "Sidebar override expects a flat list of links — got a group.",
-      );
+      throw new Error("Sidebar override expects a flat list of links — got a group.");
     }
     return { entry, sections: await sectionsOf(entry.href) };
   }),
@@ -61,11 +59,7 @@ const links = await Promise.all(
     <ul>
       {links.map(({ entry, sections }) => (
         <li>
-          <a
-            aria-current={entry.isCurrent ? "page" : undefined}
-            href={entry.href}
-            {...entry.attrs}
-          >
+          <a aria-current={entry.isCurrent ? "page" : undefined} href={entry.href} {...entry.attrs}>
             {entry.label}
           </a>
           {sections.length > 0 ? (

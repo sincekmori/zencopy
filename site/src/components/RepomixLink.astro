@@ -16,24 +16,14 @@ import { LANDING_LOCALES } from "./landing-copy.ts";
 
 const { locale } = pageLocale(Astro.locals);
 const keep = new Set(["en", locale]);
-const otherLocales = LANDING_LOCALES.map((entry) => entry.code).filter(
-  (code) => !keep.has(code),
-);
+const otherLocales = LANDING_LOCALES.map((entry) => entry.code).filter((code) => !keep.has(code));
 
 const params = new URLSearchParams({
   repo: "sincekmori/zencopy",
   format: "markdown",
   removeComments: "true",
-  include: [
-    "src-tauri/**",
-    "src/**",
-    "site/src/content/docs/en/**",
-    "README.md",
-  ].join(","),
-  ignore: [
-    "**/Cargo.lock",
-    ...otherLocales.map((code) => `src/lib/messages/${code}.ts`),
-  ].join(","),
+  include: ["src-tauri/**", "src/**", "site/src/content/docs/en/**", "README.md"].join(","),
+  ignore: ["**/Cargo.lock", ...otherLocales.map((code) => `src/lib/messages/${code}.ts`)].join(","),
 });
 const href = `https://repomix.com/?${params.toString()}`;
 ---

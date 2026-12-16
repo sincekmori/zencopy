@@ -19,9 +19,7 @@ const { name } = Astro.props;
 const { locale: path } = pageLocale(Astro.locals);
 const locale = localeOf(path);
 if (locale === undefined) {
-  throw new Error(
-    `"${path}" is not a locale of the app — see src/lib/messages/index.ts`,
-  );
+  throw new Error(`"${path}" is not a locale of the app — see src/lib/messages/index.ts`);
 }
 const { size, node, label } = ICONS[name];
 const title = label(await loadMessages(locale));

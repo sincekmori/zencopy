@@ -13,9 +13,7 @@ export const getStaticPaths = (() =>
     params: { lang: code },
   }))) satisfies GetStaticPaths;
 
-const { lang } = Astro.params as InferGetStaticParamsType<
-  typeof getStaticPaths
->;
+const { lang } = Astro.params as InferGetStaticParamsType<typeof getStaticPaths>;
 ---
 
 <Landing lang={lang} />

@@ -18,9 +18,7 @@ const { form = "name" } = Astro.props;
 const { locale } = pageLocale(Astro.locals);
 const forms = languageForms(locale) ?? languageForms(DEFAULT_LOCALE);
 if (forms === undefined) {
-  throw new Error(
-    `no language forms for "${locale}" — see src/lib/language-forms.ts`,
-  );
+  throw new Error(`no language forms for "${locale}" — see src/lib/language-forms.ts`);
 }
 ---
 

@@ -12,9 +12,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "deploy": "astro build && bun run --cwd worker deploy",
-    "lint": "eslint --max-warnings 0 . && astro check",
-    "format": "prettier --write \"src/**/*.astro\"",
-    "format:check": "prettier --check \"src/**/*.astro\""
+    "lint": "eslint --max-warnings 0 . && astro check"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
@@ -41,8 +39,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-jsx-a11y": "^6.10.2",
-    "prettier": "^3.10.3",
-    "prettier-plugin-astro": "^1.1.2",
     "typescript": "^6"
   }
 }

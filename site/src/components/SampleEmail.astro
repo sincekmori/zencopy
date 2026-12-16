@@ -12,11 +12,7 @@
  */
 import en from "../../../scripts/demo-video/source.en.txt?raw";
 import ja from "../../../scripts/demo-video/source.ja.txt?raw";
-import {
-  MAILS,
-  mailLangFor,
-  paragraphsOf,
-} from "../../../scripts/demo-video/sample-mail.ts";
+import { MAILS, mailLangFor, paragraphsOf } from "../../../scripts/demo-video/sample-mail.ts";
 import { pageLocale } from "../lib/page-locale.ts";
 
 const lang = mailLangFor(pageLocale(Astro.locals).locale);

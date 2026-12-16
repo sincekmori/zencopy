@@ -20,16 +20,9 @@ const { name, alt } = Astro.props;
 const { locale: path } = pageLocale(Astro.locals);
 const locale = localeOf(path);
 if (locale === undefined) {
-  throw new Error(
-    `"${path}" is not a locale of the app — see src/lib/messages/index.ts`,
-  );
+  throw new Error(`"${path}" is not a locale of the app — see src/lib/messages/index.ts`);
 }
 const { width, height } = await overviewGeometry(locale);
 ---
 
-<img
-  alt={alt}
-  height={height}
-  src={`/${path}/diagrams/${name}.png`}
-  width={width}
-/>
+<img alt={alt} height={height} src={`/${path}/diagrams/${name}.png`} width={width} />

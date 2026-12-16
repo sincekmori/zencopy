@@ -9,11 +9,7 @@
  */
 import "../../../src/assets/hero-demo.css";
 import { NEUTRAL_MODIFIER } from "../../../src/lib/modifier.ts";
-import {
-  HERO_BARS,
-  HERO_LINES,
-  heroKeycaps,
-} from "../../../src/lib/hero-demo.ts";
+import { HERO_BARS, HERO_LINES, heroKeycaps } from "../../../src/lib/hero-demo.ts";
 
 // "Ctrl/⌘" is the no-JS fallback; data-os-modifier swaps it to the visitor's
 // own key (⌘ or Ctrl) via the head script in astro.config.mjs.
@@ -48,10 +44,7 @@ const keycaps = heroKeycaps(NEUTRAL_MODIFIER);
     <div class="hd-pop">
       <div class="hd-bars">
         {HERO_BARS.map((width, i) => (
-          <div
-            class:list={["hd-bar", `hd-b${i + 1}`]}
-            style={`width: ${width}`}
-          />
+          <div class:list={["hd-bar", `hd-b${i + 1}`]} style={`width: ${width}`} />
         ))}
       </div>
       <div class="hd-check">

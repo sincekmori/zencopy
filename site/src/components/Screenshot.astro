@@ -15,10 +15,7 @@
  * window is on the screen, shrinking only where the column is narrower.
  * The locale is the page's; the alt text is the page's own words.
  */
-import {
-  SCREENSHOT_SCENARIOS,
-  viewportOf,
-} from "../../../src/lib/screenshot-scenarios.ts";
+import { SCREENSHOT_SCENARIOS, viewportOf } from "../../../src/lib/screenshot-scenarios.ts";
 import { pageLocale } from "../lib/page-locale.ts";
 
 interface Props {
@@ -28,9 +25,7 @@ interface Props {
 const { name, alt } = Astro.props;
 const scenario = SCREENSHOT_SCENARIOS[name];
 if (scenario === undefined) {
-  throw new Error(
-    `no screenshot scenario "${name}" — see src/lib/screenshot-scenarios.ts`,
-  );
+  throw new Error(`no screenshot scenario "${name}" — see src/lib/screenshot-scenarios.ts`);
 }
 const { locale } = pageLocale(Astro.locals);
 const base = `/${locale}/screenshots/${name}`;
