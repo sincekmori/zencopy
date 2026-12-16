@@ -19,7 +19,7 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/starlight": "^0.43.3",
-    "astro": "^7.5.1",
+    "astro": "^7.5.2",
     "hast-util-select": "^7.0.0",
     "hast-util-to-string": "^3.0.1",
     "hastscript": "^9.0.3",
@@ -37,11 +37,11 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@types/hast": "^3.0.5",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-jsx-a11y": "^6.10.2",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "typescript": "^6"
   }
