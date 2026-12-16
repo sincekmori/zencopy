@@ -1,8 +1,9 @@
 //! Handing things to the OS shell: URLs to the default browser, folders to
-//! the system file browser, and the system's file dialogs.
+//! the system file browser, files to the Downloads folder, and the system's
+//! file dialogs.
 
 use crate::OrLog;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 /// Open an https URL in the default browser. Called with literal URLs from our
@@ -50,6 +51,61 @@ pub(crate) fn open_dir(app: &tauri::AppHandle, dir: &Path) -> Result<(), String>
 /// whatever claims its extension.
 pub(crate) fn reveal(file: &Path) -> Result<(), String> {
     tauri_plugin_opener::reveal_item_in_dir(file).map_err(|e| e.to_string())
+}
+
+/// Write a file into the user's Downloads folder and show it there — a
+/// download, browser-style: no dialog to dismiss, and the revealed file is
+/// its own confirmation. A name that is taken gets a browser-style " (n)"
+/// rather than being written over.
+pub(crate) fn download(
+    app: &tauri::AppHandle,
+    stem: &str,
+    extension: &str,
+    contents: &[u8],
+) -> Result<PathBuf, String> {
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let mut path = dir.join(format!("{stem}.{extension}"));
+    let mut n = 2;
+    while path.exists() {
+        path = dir.join(format!("{stem} ({n}).{extension}"));
+        n += 1;
+    }
+    std::fs::write(&path, contents).map_err(|e| e.to_string())?;
+    reveal(&path).or_log("reveal the download");
+    Ok(path)
+}
+
+/// What a diagram is saved as, in the frontend's words (src/components/diagram.tsx).
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum DiagramFormat {
+    Png,
+    Svg,
+}
+
+/// Download a diagram of a reply as the popup drew it: an SVG comes as its
+/// text, a PNG in base64. The name says where the file is from and when it was
+/// saved.
+#[tauri::command(async)]
+pub(crate) fn save_diagram(
+    app: tauri::AppHandle,
+    format: DiagramFormat,
+    data: String,
+) -> Result<(), String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let (extension, contents) = match format {
+        DiagramFormat::Svg => ("svg", data.into_bytes()),
+        DiagramFormat::Png => {
+            let bytes = STANDARD.decode(data);
+            ("png", bytes.map_err(|e| e.to_string())?)
+        }
+    };
+    let name = format!(
+        "zencopy-diagram-{}",
+        chrono::Local::now().format("%Y%m%d%H%M%S")
+    );
+    download(&app, &name, extension, &contents)?;
+    Ok(())
 }
 
 /// Show a folder of the app's own in the system file browser. It is created

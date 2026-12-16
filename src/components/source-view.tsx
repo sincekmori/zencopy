@@ -107,7 +107,7 @@ function Reading({ source, text }: Props): React.JSX.Element {
     );
   }
   if (source.kind === "rich_text" && source.format === "html" && text) {
-    return <Markdown text={text} source={undefined} />;
+    return <Markdown text={text} source={undefined} writing={false} />;
   }
   return <p className={READ_TEXT}>{copyText(source, text) || t.source.cannotPreview}</p>;
 }

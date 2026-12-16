@@ -122,6 +122,10 @@ export const vi: Messages = {
   markdown: {
     openLink: "Mở liên kết này trong trình duyệt?",
     open: "Mở",
+    diagram: "Sơ đồ",
+    fullScreen: "Xem toàn màn hình",
+    exitFullScreen: "Thoát toàn màn hình",
+    saveAs: (format) => `Lưu dưới dạng ${format}`,
   },
   about: {
     tagline: "AI tức thời. Ngay trên màn hình của bạn.",

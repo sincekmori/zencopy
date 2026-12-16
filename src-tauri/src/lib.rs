@@ -47,7 +47,7 @@ use crate::rules::{
     add_rule, change_rule, kind_choices, move_rule, problems, read_rules, resolve_prompt,
     rules_off, set_kind_prompt, set_rule_on,
 };
-use crate::shell::{open_log_dir, open_url};
+use crate::shell::{open_log_dir, open_url, save_diagram};
 use crate::stats::{
     export_usage_csv, open_catalog_file, open_stats_dir, read_usage_stats, record_usage,
     reset_usage_stats,
@@ -57,8 +57,8 @@ use crate::stats::{
 use crate::tray::build_app_menu;
 use crate::tray::{LOCALE_CHANGED, app_locale, build_tray_menu, locale_from_tag};
 use crate::windows::{
-    conceal_window, current_corner, open_about, open_settings, reveal_popup, reveal_window,
-    summon_popup,
+    conceal_window, current_corner, expand_popup, open_about, open_settings, reveal_popup,
+    reveal_window, summon_popup,
 };
 
 /// The settings-store key of the first-run flag: written by the frontend once
@@ -389,9 +389,11 @@ pub fn run() {
             open_prompt_folder,
             open_settings,
             open_about,
+            expand_popup,
             app_info,
             open_url,
             open_log_dir,
+            save_diagram,
             trigger_status,
             update_state,
             set_update_state

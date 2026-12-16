@@ -123,6 +123,10 @@ export const tr: Messages = {
   markdown: {
     openLink: "Bu bağlantı tarayıcıda açılsın mı?",
     open: "Aç",
+    diagram: "Diyagram",
+    fullScreen: "Tam ekran göster",
+    exitFullScreen: "Tam ekrandan çık",
+    saveAs: (format) => `${format} olarak kaydet`,
   },
   about: {
     tagline: "Anlık AI. Doğrudan ekranınızda.",

@@ -10,11 +10,11 @@ use crate::repositories::{name_of, stale};
 use crate::rules::{
     FolderRules, by_kind, forget_prompt, kind_choices, rule_name, rules_in_folder, rules_off,
 };
-use crate::shell::{file_dialog, reveal};
+use crate::shell::{download, file_dialog};
 use crate::{OrLog, off_runtime, warn_once};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 /// Where a prompt's file is: the file itself, the prompt folder it belongs
 /// to, the path that folder's rules know the prompt by, what the folder's
@@ -577,26 +577,14 @@ pub(crate) fn save_prompt(
     write_file(&home.file, &content).map_err(PromptError::failed)
 }
 
-/// Export a prompt as a .md file into the user's Downloads folder and reveal
-/// it in the file manager — a download, browser-style: no dialog to dismiss,
-/// and the revealed file is its own confirmation. The file is named after the
-/// label, as a new prompt's is (`file_stem`); name collisions get a
-/// browser-style " (n)" suffix rather than overwriting.
+/// Export a prompt as a .md file: a download (`shell::download`), named after
+/// the label, as a new prompt's file is (`file_stem`).
 #[tauri::command(async)]
 pub(crate) fn export_prompt_file(app: tauri::AppHandle, id: String) -> Result<(), String> {
     let prompts = load_prompts(&app);
     let prompt = known(&prompts, &id).ok_or_else(|| format!("no prompt {id:?}"))?;
     let text = prompt.source()?;
-    let stem = file_stem(&prompt.label);
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let mut path = dir.join(format!("{stem}.md"));
-    let mut n = 2;
-    while path.exists() {
-        path = dir.join(format!("{stem} ({n}).md"));
-        n += 1;
-    }
-    std::fs::write(&path, text).map_err(|e| e.to_string())?;
-    reveal(&path).or_log("reveal the exported prompt");
+    let path = download(&app, &file_stem(&prompt.label), "md", text.as_bytes())?;
     log::info!("prompt '{id}' exported to {}", path.display());
     Ok(())
 }

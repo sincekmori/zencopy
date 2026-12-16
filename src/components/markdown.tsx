@@ -1,10 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import { createContext, useContext, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { createContext, lazy, Suspense, useContext, useState } from "react";
+import ReactMarkdown, { type ExtraProps } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { DiagramComing } from "@/components/diagram-frame.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { Modal } from "@/components/ui/modal.tsx";
 import { useT } from "@/lib/i18n.tsx";
+
+// Mermaid comes with it: a reply without a diagram loads neither.
+const Diagram = lazy(async () => {
+  const view = await import("@/components/diagram.tsx");
+  return { default: view.Diagram };
+});
 
 // remark-breaks keeps single newlines as line breaks (chat-style, like GitHub
 // comments) — without it a translated poem or list would collapse into one
@@ -46,6 +54,48 @@ function SystemBrowserLink({ href, children }: React.ComponentProps<"a">): React
     >
       {children}
     </a>
+  );
+}
+
+/** Asked before a link opens, with the address it really has. */
+function LinkQuestion({ href, onClose }: { href: string; onClose: () => void }): React.JSX.Element {
+  const t = useT();
+  return (
+    <Modal
+      role="alertdialog"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose(); // a press beside the card, which is all there is of the dialog
+        }
+      }}
+      className="m-auto w-64 max-w-[calc(100vw-2rem)] overflow-visible bg-transparent backdrop:bg-background/50"
+    >
+      <div className="flex flex-col gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl">
+        <p className="text-xs">{t.markdown.openLink}</p>
+        {/* The URL stays LTR even in RTL locales — it is code, not prose. */}
+        <p
+          dir="ltr"
+          className="max-h-24 overflow-y-auto font-mono text-[11px] break-all text-muted-foreground"
+        >
+          {href}
+        </p>
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t.common.cancel}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              void invoke("open_url", { url: href });
+              onClose();
+            }}
+          >
+            {t.markdown.open}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -110,78 +160,83 @@ function GuardedImage({ src, alt }: React.ComponentProps<"img">): React.JSX.Elem
   );
 }
 
-const components = { a: SystemBrowserLink, table: ScrollableTable, img: GuardedImage };
+// The text while the model still writes it; nothing once it is whole.
+const WritingContext = createContext<string | undefined>(undefined);
 
-/** Model output, rendered as Markdown (GFM: tables, task lists, strikethrough).
- *  Raw HTML in the output is never rendered — react-markdown ignores it by
- *  default. `source` is the copied content the output answers: the only
- *  remote images that load are ones whose address appears in it — and with
- *  `undefined`, none at all, which the source view relies on to show the
- *  copy itself. */
+const diagramComing = <DiagramComing />;
+
+/** A block of code — or, where it says `mermaid`, the diagram it describes,
+ *  drawn once the model has written its last line. */
+function CodeBlock({
+  node,
+  children,
+}: React.ComponentProps<"pre"> & ExtraProps): React.JSX.Element | undefined {
+  const { start, end } = node?.position ?? {};
+  const written = useContext(WritingContext)?.slice(start?.offset, end?.offset);
+  if (written !== undefined && !written.includes("\n")) {
+    return undefined; // the first line, which says what it is, is still to come
+  }
+  const asWritten = <pre>{children}</pre>;
+  const code = node?.children[0];
+  if (code?.type !== "element" || String(code.properties["className"]) !== "language-mermaid") {
+    return asWritten;
+  }
+  // A fence that is not closed yet runs to the end of what there is.
+  if (written !== undefined && !/[`~]{3}\s*$/u.test(written)) {
+    return diagramComing;
+  }
+  const [line] = code.children;
+  return (
+    <Suspense fallback={diagramComing}>
+      <Diagram source={line?.type === "text" ? line.value : ""}>{asWritten}</Diagram>
+    </Suspense>
+  );
+}
+
+const components = {
+  a: SystemBrowserLink,
+  table: ScrollableTable,
+  img: GuardedImage,
+  pre: CodeBlock,
+};
+
+/** Model output, rendered as Markdown (GFM: tables, task lists, strikethrough),
+ *  Mermaid diagrams drawn. Raw HTML in the output is never rendered —
+ *  react-markdown ignores it by default. `source` is the copied content the
+ *  output answers: the only remote images that load are ones whose address
+ *  appears in it — and with `undefined`, none at all, which the source view
+ *  relies on to show the copy itself. `writing` says that there is more of
+ *  the text to come. */
 export function Markdown({
   text,
   source,
+  writing,
 }: {
   text: string;
   source: Source | undefined;
+  writing: boolean;
 }): React.JSX.Element {
-  const t = useT();
   const [pendingHref, setPendingHref] = useState<string | undefined>(undefined);
   return (
     <>
       <div className="prose prose-sm max-w-none wrap-break-word">
         <SourceContext value={source ?? NO_SOURCE}>
           <LinkConfirmContext value={setPendingHref}>
-            <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
-              {text}
-            </ReactMarkdown>
+            <WritingContext value={writing ? text : undefined}>
+              <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
+                {text}
+              </ReactMarkdown>
+            </WritingContext>
           </LinkConfirmContext>
         </SourceContext>
       </div>
       {pendingHref !== undefined && (
-        <>
-          {/* Mouse-only backdrop, like the popup's prompt palette. */}
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-10 bg-background/50"
-            onClick={() => {
-              setPendingHref(undefined);
-            }}
-          />
-          <div
-            role="alertdialog"
-            className="fixed inset-x-0 inset-bs-1/2 z-20 mx-auto flex w-64 max-w-[calc(100vw-2rem)] -translate-y-1/2 flex-col gap-2 rounded-xl border bg-popover p-3 shadow-xl"
-          >
-            <p className="text-xs">{t.markdown.openLink}</p>
-            {/* The URL stays LTR even in RTL locales — it is code, not prose. */}
-            <p
-              dir="ltr"
-              className="max-h-24 overflow-y-auto font-mono text-[11px] break-all text-muted-foreground"
-            >
-              {pendingHref}
-            </p>
-            <div className="flex justify-end gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPendingHref(undefined);
-                }}
-              >
-                {t.common.cancel}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  void invoke("open_url", { url: pendingHref });
-                  setPendingHref(undefined);
-                }}
-              >
-                {t.markdown.open}
-              </Button>
-            </div>
-          </div>
-        </>
+        <LinkQuestion
+          href={pendingHref}
+          onClose={() => {
+            setPendingHref(undefined);
+          }}
+        />
       )}
     </>
   );

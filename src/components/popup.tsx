@@ -216,6 +216,7 @@ async function listPromptsInto(show: (prompts: PromptInfo[]) => void): Promise<v
  *  one streams (inside a `.map`, the compiler cannot cache per item). */
 function Turn({
   turn,
+  writing,
   failed,
   setup,
   copyable,
@@ -223,6 +224,8 @@ function Turn({
   source,
 }: {
   turn: Exchange;
+  /** Whether the model is still at this reply. */
+  writing: boolean;
   failed: boolean;
   setup: boolean;
   /** Whether this reply is settled output worth a copy affordance. */
@@ -268,7 +271,7 @@ function Turn({
             {turn.text}
           </p>
         ) : (
-          <Markdown text={turn.text} source={source} />
+          <Markdown text={turn.text} source={source} writing={writing} />
         ))}
       {/* The reply's own prompt row, start-aligned — the convention every AI
           chat converged on. Always visible but a size quieter than the text;
@@ -1079,6 +1082,10 @@ export function Popup(): React.JSX.Element {
     if (isImeKey(event)) {
       return;
     }
+    // Whatever is modal (ui/modal.tsx) has the keys to itself.
+    if (document.querySelector("dialog:modal")) {
+      return;
+    }
     if (event.repeat && event.code === switchingKey.current) {
       event.preventDefault();
       return;
@@ -1433,6 +1440,7 @@ export function Popup(): React.JSX.Element {
                 // oxlint-disable-next-line react/no-array-index-key
                 key={index}
                 turn={turn}
+                writing={lastTurn && running}
                 failed={lastTurn && failed}
                 setup={lastTurn && setup}
                 copyable={(!lastTurn || (done && !failed && !setup)) && turn.text !== ""}
@@ -1548,7 +1556,10 @@ export function Popup(): React.JSX.Element {
   // window flush against the work area — and dragged bigger it snaps
   // edge-to-edge, a window instead of a sticker.
   return (
-    <div className="flex h-svh max-compact:p-2">
+    // Out of sight behind a diagram that has the whole screen (diagram.tsx) —
+    // all at once, by its opacity: `invisible` reaches each button for itself,
+    // and their transitions would keep them on screen a moment longer.
+    <div className="flex h-svh has-data-full-screen:opacity-0 max-compact:p-2">
       <ResizeHandles />
       <div className="flex size-full flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl">
         {/* The header doubles as the drag handle (PiP-style): a press

@@ -159,6 +159,15 @@ export interface Messages {
      *  lie about the destination. */
     openLink: string;
     open: string;
+    /** A drawn Mermaid diagram, as a screen reader names the picture. */
+    diagram: string;
+    /** What a press on a diagram does — it then fills the screen — and the
+     *  button that takes it back into the popup. */
+    fullScreen: string;
+    exitFullScreen: string;
+    /** The buttons that save a diagram shown so; the argument is the format,
+     *  "PNG" or "SVG". */
+    saveAs: (format: string) => string;
   };
   about: {
     tagline: string;

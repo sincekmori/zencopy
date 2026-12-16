@@ -123,6 +123,10 @@ export const ru: Messages = {
   markdown: {
     openLink: "Открыть эту ссылку в браузере?",
     open: "Открыть",
+    diagram: "Диаграмма",
+    fullScreen: "Открыть на весь экран",
+    exitFullScreen: "Выйти из полноэкранного режима",
+    saveAs: (format) => `Сохранить как ${format}`,
   },
   about: {
     tagline: "Мгновенный ИИ. Прямо на вашем экране.",

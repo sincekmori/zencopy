@@ -438,6 +438,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   "plugin:clipboard-manager|write_text": () => null,
   "plugin:window|hide": () => null,
+  // A diagram filling the screen fills this page, which stays as large as the
+  // driver made it; there is no Downloads folder to save one to.
+  expand_popup: () => null,
+  save_diagram: () => null,
   // The page IS the window, on screen (what useWindowOpen asks).
   "plugin:window|is_visible": () => true,
   // The updater's "is an update on offer?" read, and the About window's own

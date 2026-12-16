@@ -112,6 +112,10 @@ export const th: Messages = {
   markdown: {
     openLink: "เปิดลิงก์นี้ในเบราว์เซอร์หรือไม่",
     open: "เปิด",
+    diagram: "แผนภาพ",
+    fullScreen: "แสดงแบบเต็มหน้าจอ",
+    exitFullScreen: "ออกจากโหมดเต็มหน้าจอ",
+    saveAs: (format) => `บันทึกเป็น ${format}`,
   },
   about: {
     tagline: "AI ทันใจ บนหน้าจอที่คุณใช้งาน",

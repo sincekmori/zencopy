@@ -123,6 +123,10 @@ export const ptBR: Messages = {
   markdown: {
     openLink: "Abrir este link no navegador?",
     open: "Abrir",
+    diagram: "Diagrama",
+    fullScreen: "Ver em tela cheia",
+    exitFullScreen: "Sair da tela cheia",
+    saveAs: (format) => `Salvar como ${format}`,
   },
   about: {
     tagline: "IA na hora. Direto na sua tela.",

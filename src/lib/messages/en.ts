@@ -121,6 +121,10 @@ export const en: Messages = {
   markdown: {
     openLink: "Open this link in your browser?",
     open: "Open",
+    diagram: "Diagram",
+    fullScreen: "Show in full screen",
+    exitFullScreen: "Exit full screen",
+    saveAs: (format) => `Save as ${format}`,
   },
   about: {
     tagline: "Instant AI. Right on your screen.",

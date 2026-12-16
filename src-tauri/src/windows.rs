@@ -1,9 +1,10 @@
 //! Window management: the popup's corner placement and the show/reveal
 //! helpers every window shares.
 
-use crate::OrLog;
 use crate::config::store_str;
-use tauri::{Emitter, Manager, WebviewWindow};
+use crate::{OrLog, lock};
+use std::sync::Mutex;
+use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 /// The screen corner the popup is pinned to. Default is top-right.
 #[derive(Clone, Copy)]
 pub(crate) enum Corner {
@@ -76,14 +77,15 @@ fn popup_home_width(handle: &tauri::AppHandle) -> f64 {
 /// (for right-side corners the right edge stays pinned), so a dragged popup
 /// is not yanked back home.
 pub(crate) fn follow_text_size(app: &tauri::App) {
-    use tauri::{Listener, PhysicalPosition, PhysicalSize};
+    use tauri::Listener;
 
     let handle = app.handle().clone();
     app.listen(TEXT_SIZE_CHANGED, move |event| {
         let Some(popup) = handle.get_webview_window("popup") else {
             return;
         };
-        if !popup.is_visible().unwrap_or(false) {
+        // Filling the screen, it has a size of its own to go back to.
+        if !popup.is_visible().unwrap_or(false) || lock(&POPUP_HOME).is_some() {
             return;
         }
         let width_logical = serde_json::from_str::<String>(event.payload())
@@ -232,7 +234,7 @@ pub(crate) fn monitor_at_cursor(handle: &tauri::AppHandle) -> Option<tauri::Moni
 /// display there, so that is what it gets. Elsewhere physical pixels are the
 /// shared space.
 fn place(window: &WebviewWindow, monitor: &tauri::Monitor, x: i32, y: i32) -> tauri::Result<()> {
-    let position = tauri::PhysicalPosition::new(x, y);
+    let position = PhysicalPosition::new(x, y);
     if cfg!(target_os = "macos") {
         window.set_position(position.to_logical::<f64>(monitor.scale_factor()))
     } else {
@@ -429,8 +431,49 @@ pub(crate) const WINDOW_CLOSED: &str = "window-closed";
 /// always-on-top is suspended so they can stack above it naturally.
 const DIALOG_LABELS: [&str; 2] = ["settings", "about"];
 
+/// Where the popup was and how large, while it fills the screen for a diagram
+/// to be looked at.
+static POPUP_HOME: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>> = Mutex::new(None);
+
+/// Let the popup fill the screen it is on — its work area, so the taskbar, the
+/// Dock and the menu bar stay — or take it back to where it was. Filling the
+/// screen it does not float: whatever else is brought up there has to come
+/// out on top. Not the system's own maximizing, which macOS spends a third of
+/// a second on while the page stands still; a popup the user has maximized is
+/// as large as it gets, and stays so.
+#[tauri::command]
+pub(crate) fn expand_popup(app: tauri::AppHandle, expanded: bool) {
+    let Some(popup) = app.get_webview_window("popup") else {
+        return;
+    };
+    let Ok(Some(monitor)) = popup.current_monitor() else {
+        log::warn!("popup: on no monitor, whose screen it could fill");
+        return;
+    };
+    let (position, size) = if expanded {
+        let mut home = lock(&POPUP_HOME);
+        if home.is_some() || popup.is_maximized().unwrap_or(false) {
+            return;
+        }
+        let (Ok(position), Ok(size)) = (popup.outer_position(), popup.outer_size()) else {
+            return;
+        };
+        *home = Some((position, size));
+        let area = monitor.work_area();
+        (area.position, area.size)
+    } else if let Some(home) = lock(&POPUP_HOME).take() {
+        home
+    } else {
+        return;
+    };
+    popup.set_size(size).or_log("popup: set size");
+    place(&popup, &monitor, position.x, position.y).or_log("popup: set position");
+    sync_popup_float(&app, None);
+}
+
 /// One rule, one place: the popup floats above everything (a PiP panel)
-/// unless one of our own dialogs is on screen. Called after a dialog shows
+/// unless it fills the screen itself or one of our own dialogs is on it.
+/// Called as the popup grows and shrinks (expand_popup), after a dialog shows
 /// (reveal_window) and as one closes (conceal_window), which names it in
 /// `closing`: its hide has been asked for, but on Linux it lands only once
 /// the event loop turns, so the window still reads as visible.
@@ -443,7 +486,7 @@ fn sync_popup_float(handle: &tauri::AppHandle, closing: Option<&str>) {
     });
     if let Some(popup) = handle.get_webview_window("popup") {
         popup
-            .set_always_on_top(!dialog_open)
+            .set_always_on_top(!dialog_open && lock(&POPUP_HOME).is_none())
             .or_log("popup: set always-on-top");
     }
 }

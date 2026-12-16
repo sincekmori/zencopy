@@ -120,6 +120,10 @@ export const ar: Messages = {
   markdown: {
     openLink: "هل تريد فتح هذا الرابط في المتصفح؟",
     open: "فتح",
+    diagram: "مخطط",
+    fullScreen: "عرض بملء الشاشة",
+    exitFullScreen: "الخروج من ملء الشاشة",
+    saveAs: (format) => `حفظ بتنسيق ${format}`,
   },
   about: {
     tagline: "ذكاء اصطناعي فوري. على شاشتك مباشرة.",

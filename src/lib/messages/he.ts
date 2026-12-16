@@ -118,6 +118,10 @@ export const he: Messages = {
   markdown: {
     openLink: "לפתוח את הקישור הזה בדפדפן?",
     open: "פתיחה",
+    diagram: "תרשים",
+    fullScreen: "הצגה במסך מלא",
+    exitFullScreen: "יציאה ממסך מלא",
+    saveAs: (format) => `שמירה כ‑${format}`,
   },
   about: {
     tagline: "‏AI מיידי. ישירות על המסך שלך.",

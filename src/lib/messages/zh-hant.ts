@@ -112,6 +112,10 @@ export const zhHant: Messages = {
   markdown: {
     openLink: "要在瀏覽器中開啟此連結嗎？",
     open: "開啟",
+    diagram: "圖表",
+    fullScreen: "全螢幕顯示",
+    exitFullScreen: "結束全螢幕",
+    saveAs: (format) => `儲存為 ${format}`,
   },
   about: {
     tagline: "當前螢幕，AI 立現。",

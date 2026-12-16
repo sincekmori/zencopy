@@ -123,6 +123,10 @@ export const fa: Messages = {
   markdown: {
     openLink: "این پیوند در مرورگر باز شود؟",
     open: "باز کردن",
+    diagram: "نمودار",
+    fullScreen: "نمایش تمام‌صفحه",
+    exitFullScreen: "خروج از تمام‌صفحه",
+    saveAs: (format) => `ذخیره به‌صورت ${format}`,
   },
   about: {
     tagline: "هوش مصنوعی فوری. درست روی صفحه شما.",

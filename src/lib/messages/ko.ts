@@ -122,6 +122,10 @@ export const ko: Messages = {
   markdown: {
     openLink: "이 링크를 브라우저에서 열까요?",
     open: "열기",
+    diagram: "다이어그램",
+    fullScreen: "전체 화면으로 보기",
+    exitFullScreen: "전체 화면 종료",
+    saveAs: (format) => `${format}로 저장`,
   },
   about: {
     tagline: "지금 있는 화면에, 바로 AI.",

@@ -111,6 +111,10 @@ export const zhHans: Messages = {
   markdown: {
     openLink: "要在浏览器中打开此链接吗？",
     open: "打开",
+    diagram: "图表",
+    fullScreen: "全屏显示",
+    exitFullScreen: "退出全屏",
+    saveAs: (format) => `保存为 ${format}`,
   },
   about: {
     tagline: "当前屏幕，AI 立现。",

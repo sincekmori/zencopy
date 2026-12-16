@@ -124,6 +124,10 @@ export const ja: Messages = {
   markdown: {
     openLink: "このリンクをブラウザで開きますか？",
     open: "開く",
+    diagram: "図",
+    fullScreen: "全画面で表示",
+    exitFullScreen: "全画面表示を終了",
+    saveAs: (format) => `${format} で保存`,
   },
   about: {
     tagline: "今いる画面に、すぐ AI。",

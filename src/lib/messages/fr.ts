@@ -126,6 +126,10 @@ export const fr: Messages = {
   markdown: {
     openLink: "Ouvrir ce lien dans le navigateur ?",
     open: "Ouvrir",
+    diagram: "Diagramme",
+    fullScreen: "Afficher en plein écran",
+    exitFullScreen: "Quitter le plein écran",
+    saveAs: (format) => `Enregistrer en ${format}`,
   },
   about: {
     tagline: "L'IA instantanée. Directement sur votre écran.",

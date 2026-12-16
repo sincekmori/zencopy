@@ -122,6 +122,10 @@ export const id: Messages = {
   markdown: {
     openLink: "Buka tautan ini di browser?",
     open: "Buka",
+    diagram: "Diagram",
+    fullScreen: "Tampilkan layar penuh",
+    exitFullScreen: "Keluar dari layar penuh",
+    saveAs: (format) => `Simpan sebagai ${format}`,
   },
   about: {
     tagline: "AI seketika. Langsung di layar Anda.",

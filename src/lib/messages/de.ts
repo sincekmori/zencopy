@@ -125,6 +125,10 @@ export const de: Messages = {
   markdown: {
     openLink: "Diesen Link im Browser öffnen?",
     open: "Öffnen",
+    diagram: "Diagramm",
+    fullScreen: "Im Vollbild anzeigen",
+    exitFullScreen: "Vollbild beenden",
+    saveAs: (format) => `Als ${format} speichern`,
   },
   about: {
     tagline: "Sofort KI. Direkt auf dem Bildschirm.",

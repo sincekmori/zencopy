@@ -64,6 +64,7 @@ ZenCopy's combination is what's rare:
 - **Provider-agnostic LLM** — built on the Vercel AI SDK + [`ai-sdk-catalog`](https://www.npmjs.com/package/ai-sdk-catalog).
   Roles map to models in a single config file; swap providers without touching prompts.
 - **Not just text** — formatted copies arrive as Markdown; images and files attach as-is, with the type decided by contents, never by file extension.
+- **Diagrams, drawn** — a Mermaid block in a result shows as the diagram itself; press it to fill the screen, zoom, and save it as PNG or SVG.
 - **Resident & unobtrusive** — tray icon, frameless always-on-top popup you can drag and resize, launch-at-login (toggleable), recall the last result from the tray, dismiss with Esc or the close button.
 - **Multi-display & multi-Space aware** — windows open where you are working.
 - **Privacy-aware** — clipboard content marked sensitive (passwords/secrets) is ignored.
