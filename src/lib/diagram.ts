@@ -3,13 +3,16 @@
 // reply without one never waits for either.
 import { createMermaid, MermaidError, type RenderResult } from "mermaid";
 import { createLogger } from "@/lib/log.ts";
+import { mend } from "@/lib/mend-diagram.ts";
 
 const log = createLogger("diagram");
 
 /** A diagram, drawn once for each of the app's themes: two SVGs that differ
  *  in their colours alone. The size is the one it asks for, in CSS px — its
- *  text is then as large as the reply's. */
+ *  text is then as large as the reply's. `source` is what was drawn: what the
+ *  model wrote, its slips mended. */
 export interface Drawing {
+  source: string;
   light: string;
   dark: string;
   width: number;
@@ -74,23 +77,58 @@ function finished({ svg, width, height }: RenderResult): string {
   );
 }
 
-/** Draw a diagram, the way its source says it runs. `undefined` for a source
- *  Mermaid cannot read: a model's slip, which the reply then shows as it wrote
- *  it. */
-export async function draw(source: string): Promise<Drawing | undefined> {
+async function drawn(source: string): Promise<Drawing> {
+  const [light, dark] = await Promise.all([
+    mermaid.render("diagram", source, { config: LIGHT }),
+    mermaid.render("diagram", source, { config: DARK }),
+  ]);
+  const { width, height } = light;
+  return { source, light: finished(light), dark: finished(dark), width, height };
+}
+
+async function mendedAndDrawn(source: string): Promise<Drawing | undefined> {
   try {
-    const [light, dark] = await Promise.all([
-      mermaid.render("diagram", source, { config: LIGHT }),
-      mermaid.render("diagram", source, { config: DARK }),
-    ]);
-    const { width, height } = light;
-    return { light: finished(light), dark: finished(dark), width, height };
+    const kind = mermaid.detectType(source);
+    const text = mend(source, kind);
+    return await drawn(text).catch((error: unknown) =>
+      drawn(mend(text, kind, error instanceof MermaidError ? error.diagnostics : [])),
+    );
   } catch (error) {
     // The kind of error and no more: its message quotes the diagram, which is
     // made of what was copied.
     log.warn(`not drawn: ${error instanceof MermaidError ? error.code : "unknown error"}`);
     return undefined;
   }
+}
+
+/** The last drawings, by what was asked for. A diagram is asked for again when
+ *  its reply is whole, and once more as it is mended then. */
+const drawings = new Map<string, Promise<Drawing | undefined>>();
+const KEPT = 10;
+
+function keep(source: string, drawing: Promise<Drawing | undefined>): void {
+  drawings.set(source, drawing);
+  const [oldest] = drawings.keys();
+  if (drawings.size > KEPT && oldest !== undefined) {
+    drawings.delete(oldest);
+  }
+}
+
+/** Draw a diagram, the way its source says it runs, a model's slips mended
+ *  (mend-diagram.ts). `undefined` for a source Mermaid cannot read even so,
+ *  which the reply then shows as the model wrote it. */
+export async function draw(source: string): Promise<Drawing | undefined> {
+  const kept = drawings.get(source);
+  if (kept) {
+    return await kept;
+  }
+  const drawing = mendedAndDrawn(source);
+  keep(source, drawing);
+  const made = await drawing;
+  if (made) {
+    keep(made.source, drawing);
+  }
+  return made;
 }
 
 /** An SVG as a picture's address. As a picture it loads nothing, its links

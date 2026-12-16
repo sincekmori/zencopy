@@ -7,6 +7,7 @@ import { DiagramComing } from "@/components/diagram-frame.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Modal } from "@/components/ui/modal.tsx";
 import { useT } from "@/lib/i18n.tsx";
+import { withFence } from "@/lib/reply-diagrams.ts";
 
 // Mermaid comes with it: a reply without a diagram loads neither.
 const Diagram = lazy(async () => {
@@ -217,14 +218,15 @@ export function Markdown({
   writing: boolean;
 }): React.JSX.Element {
   const [pendingHref, setPendingHref] = useState<string | undefined>(undefined);
+  const markdown = withFence(text);
   return (
     <>
       <div className="prose prose-sm max-w-none wrap-break-word">
         <SourceContext value={source ?? NO_SOURCE}>
           <LinkConfirmContext value={setPendingHref}>
-            <WritingContext value={writing ? text : undefined}>
+            <WritingContext value={writing ? markdown : undefined}>
               <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
-                {text}
+                {markdown}
               </ReactMarkdown>
             </WritingContext>
           </LinkConfirmContext>

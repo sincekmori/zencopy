@@ -49,6 +49,7 @@ import {
   warmUp,
 } from "@/lib/llm.ts";
 import { TRIGGER_MODIFIER } from "@/lib/platform.ts";
+import { mendDiagrams } from "@/lib/reply-diagrams.ts";
 import {
   getCostLimit,
   getQuickPrompts,
@@ -405,7 +406,8 @@ async function runPrompt(request: {
       request.onChunk,
       request.signal,
     );
-    return { kind: "settled", outcome };
+    const text = await mendDiagrams(outcome.text);
+    return { kind: "settled", outcome: { ...outcome, text } };
   } catch (error) {
     const reason = errorMessage(error);
     if (reason === NOT_CONFIGURED) {

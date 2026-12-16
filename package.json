@@ -38,6 +38,7 @@
     "franc-min": "^6.2.0",
     "liquidjs": "^10.31.0",
     "lucide-react": "^1.91.0",
+    "mdast-util-from-markdown": "^2.1.0",
     "mermaid": "^13.0.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
