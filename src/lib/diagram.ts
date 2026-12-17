@@ -2,17 +2,15 @@
 // this module with the first diagram (markdown.tsx loads it lazily), so a
 // reply without one never waits for either.
 import { createMermaid, MermaidError, type RenderResult } from "mermaid";
+import { type DiagramRepair, repairDiagram } from "mermaid-repair";
 import { createLogger } from "@/lib/log.ts";
-import { mend } from "@/lib/mend-diagram.ts";
 
 const log = createLogger("diagram");
 
 /** A diagram, drawn once for each of the app's themes: two SVGs that differ
  *  in their colours alone. The size is the one it asks for, in CSS px — its
- *  text is then as large as the reply's. `source` is what was drawn: what the
- *  model wrote, its slips mended. */
+ *  text is then as large as the reply's. */
 export interface Drawing {
-  source: string;
   light: string;
   dark: string;
   width: number;
@@ -83,52 +81,58 @@ async function drawn(source: string): Promise<Drawing> {
     mermaid.render("diagram", source, { config: DARK }),
   ]);
   const { width, height } = light;
-  return { source, light: finished(light), dark: finished(dark), width, height };
+  return { light: finished(light), dark: finished(dark), width, height };
 }
 
-async function mendedAndDrawn(source: string): Promise<Drawing | undefined> {
-  try {
-    const kind = mermaid.detectType(source);
-    const text = mend(source, kind);
-    return await drawn(text).catch((error: unknown) =>
-      drawn(mend(text, kind, error instanceof MermaidError ? error.diagnostics : [])),
-    );
-  } catch (error) {
+/** A diagram as it was drawn, a model's slips repaired — or refused. */
+type Repair = DiagramRepair<Drawing>;
+
+async function repairedAnew(source: string): Promise<Repair> {
+  const repair = await repairDiagram(source, { mermaid, draw: drawn });
+  if (!repair.ok) {
     // The kind of error and no more: its message quotes the diagram, which is
     // made of what was copied.
+    const { error } = repair;
     log.warn(`not drawn: ${error instanceof MermaidError ? error.code : "unknown error"}`);
-    return undefined;
   }
+  return repair;
 }
 
-/** The last drawings, by what was asked for. A diagram is asked for again when
- *  its reply is whole, and once more as it is mended then. */
-const drawings = new Map<string, Promise<Drawing | undefined>>();
+/** The last repairs, by what was asked for. A diagram is asked for again when
+ *  its reply is whole, and once more as it is repaired then. */
+const repairs = new Map<string, Promise<Repair>>();
 const KEPT = 10;
 
-function keep(source: string, drawing: Promise<Drawing | undefined>): void {
-  drawings.set(source, drawing);
-  const [oldest] = drawings.keys();
-  if (drawings.size > KEPT && oldest !== undefined) {
-    drawings.delete(oldest);
+function keep(source: string, repair: Promise<Repair>): void {
+  repairs.set(source, repair);
+  const [oldest] = repairs.keys();
+  if (repairs.size > KEPT && oldest !== undefined) {
+    repairs.delete(oldest);
   }
 }
 
-/** Draw a diagram, the way its source says it runs, a model's slips mended
- *  (mend-diagram.ts). `undefined` for a source Mermaid cannot read even so,
- *  which the reply then shows as the model wrote it. */
-export async function draw(source: string): Promise<Drawing | undefined> {
-  const kept = drawings.get(source);
+/** Repair and draw a diagram, the way its source says it runs
+ *  (mermaid-repair). One Mermaid cannot read even so comes back refused. */
+export async function repaired(source: string): Promise<Repair> {
+  const kept = repairs.get(source);
   if (kept) {
     return await kept;
   }
-  const drawing = mendedAndDrawn(source);
-  keep(source, drawing);
-  const made = await drawing;
-  if (made) {
-    keep(made.source, drawing);
+  const repair = repairedAnew(source);
+  keep(source, repair);
+  const made = await repair;
+  if (made.ok) {
+    keep(made.source, repair);
   }
   return made;
+}
+
+/** The drawing of a diagram, a model's slips repaired. `undefined` for a
+ *  source Mermaid cannot read even so, which the reply then shows as the model
+ *  wrote it. */
+export async function draw(source: string): Promise<Drawing | undefined> {
+  const repair = await repaired(source);
+  return repair.ok ? repair.drawing : undefined;
 }
 
 /** An SVG as a picture's address. As a picture it loads nothing, its links

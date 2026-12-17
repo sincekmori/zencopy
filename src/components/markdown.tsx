@@ -7,7 +7,7 @@ import { DiagramComing } from "@/components/diagram-frame.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Modal } from "@/components/ui/modal.tsx";
 import { useT } from "@/lib/i18n.tsx";
-import { withFence } from "@/lib/reply-diagrams.ts";
+import { withFence } from "mermaid-repair";
 
 // Mermaid comes with it: a reply without a diagram loads neither.
 const Diagram = lazy(async () => {
