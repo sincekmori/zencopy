@@ -518,6 +518,8 @@ export function Popup(): React.JSX.Element {
   // — and only by its position, so a user scroll coalesced into the same
   // event still reads as the user's and wins.
   const autoScrollTargetRef = useRef<number | undefined>(undefined);
+  // The thread on screen: the follow goes along with what grows in it.
+  const [thread, setThread] = useState<HTMLDivElement | null | undefined>(undefined);
   // The palette's filter field, focused when the palette opens.
   const filterRef = useRef<HTMLInputElement>(null);
   // The key (its `code`) that switched slots, until it is released: Custom
@@ -910,8 +912,11 @@ export function Popup(): React.JSX.Element {
   }, []);
 
   // What the auto-scroll saw last, so the settle of a stream (running →
-  // done, same prompt) can be told apart from switching to a finished result.
-  const scrollSeenRef = useRef<{ id: string; phase: string } | undefined>(undefined);
+  // done, same prompt) can be told apart from switching to a finished result
+  // — and whether the reply on screen was seen coming in at all.
+  const scrollSeenRef = useRef<{ id: string; phase: string; watched: boolean } | undefined>(
+    undefined,
+  );
   // Follow the streaming output to the bottom — unless the user scrolled up
   // to read; scrolling back to the bottom resumes following. The settle also
   // pins once more: the reply field appears under the finished answer, and
@@ -919,13 +924,32 @@ export function Popup(): React.JSX.Element {
   useEffect(() => {
     const id = payload?.prompt_id;
     const previous = scrollSeenRef.current;
+    const watched =
+      result?.phase === "running" || (previous?.watched === true && previous.id === id);
     scrollSeenRef.current =
-      id === undefined || result === undefined ? undefined : { id, phase: result.phase };
+      id === undefined || result === undefined ? undefined : { id, phase: result.phase, watched };
     const settled = result?.phase === "done" && previous?.phase === "running" && previous.id === id;
     if ((result?.phase === "running" || settled) && pinnedRef.current && bodyRef.current) {
       autoScroll(bodyRef.current, autoScrollTargetRef);
     }
   }, [payload?.prompt_id, result]);
+  // A reply that was seen coming in is followed in what grows between two of
+  // its paints as well, and after the last: a diagram is drawn a moment
+  // later, and takes a moment more to its size.
+  useEffect(() => {
+    if (!thread) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (scrollSeenRef.current?.watched === true && pinnedRef.current && bodyRef.current) {
+        autoScroll(bodyRef.current, autoScrollTargetRef);
+      }
+    });
+    observer.observe(thread);
+    return () => {
+      observer.disconnect();
+    };
+  }, [thread]);
 
   // A palette that opens for typing should receive the caret immediately.
   useEffect(() => {
@@ -1432,7 +1456,7 @@ export function Popup(): React.JSX.Element {
       // a quiet quoted line, each reply flows below it. Only the LAST turn
       // can be an error or setup sentence — earlier turns are settled output.
       resultView = (
-        <div className="flex flex-col gap-3">
+        <div ref={setThread} className="flex flex-col gap-3">
           {result.turns.map((turn, index) => {
             const lastTurn = index === result.turns.length - 1;
             return (

@@ -135,6 +135,77 @@ export async function draw(source: string): Promise<Drawing | undefined> {
   return repair.ok ? repair.drawing : undefined;
 }
 
+/** A diagram the model is still writing, drawn as far as its lines go
+ *  (mermaid-repair). `undefined` while there is too little of it to show: a
+ *  drawing says something from its second part on, and Mermaid names each of
+ *  them (`data-id`). */
+async function drawUnfinished(source: string): Promise<Drawing | undefined> {
+  const repair = await repairDiagram(source, { mermaid, draw: drawn, unfinished: true });
+  return repair.ok && repair.drawing.light.split(" data-id=").length > 2
+    ? repair.drawing
+    : undefined;
+}
+
+/** The least time a drawing of a diagram that is being written is on show
+ *  before the next takes its place, in ms: it is looked at meanwhile. */
+const STEP_MS = 600;
+
+/** Draws a diagram while the model writes it. `write` takes what there is of
+ *  it, each time more, and `show` is given the drawings: one at a time and of
+ *  the latest text only — a computer too slow for every line skips lines
+ *  rather than falls behind — and each on show for a while before the next. */
+export function sketching(show: (drawing: Drawing) => void): {
+  write: (source: string) => void;
+  stop: () => void;
+} {
+  let latest: string | undefined;
+  let busy = false;
+  let stopped = false;
+  let shownAt = Number.NEGATIVE_INFINITY;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const step = async (source: string): Promise<void> => {
+    busy = true;
+    try {
+      const drawing = await drawUnfinished(source);
+      if (drawing && !stopped) {
+        shownAt = performance.now();
+        show(drawing);
+      }
+    } finally {
+      busy = false;
+      plan();
+    }
+  };
+  // The next drawing, where there is more to draw and no drawing under way.
+  function plan(): void {
+    if (latest === undefined || busy || stopped || timer !== undefined) {
+      return;
+    }
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        const source = latest;
+        latest = undefined;
+        if (source !== undefined) {
+          void step(source);
+        }
+      },
+      Math.max(0, shownAt + STEP_MS - performance.now()),
+    );
+  }
+  return {
+    write(source) {
+      latest = source;
+      plan();
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 /** An SVG as a picture's address. As a picture it loads nothing, its links
  *  are no links, and the page's styles do not reach into it. */
 export function pictureUrl(svg: string): string {

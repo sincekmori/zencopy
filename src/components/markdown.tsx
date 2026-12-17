@@ -167,7 +167,7 @@ const WritingContext = createContext<string | undefined>(undefined);
 const diagramComing = <DiagramComing />;
 
 /** A block of code — or, where it says `mermaid`, the diagram it describes,
- *  drawn once the model has written its last line. */
+ *  drawn as the model writes it. */
 function CodeBlock({
   node,
   children,
@@ -182,14 +182,21 @@ function CodeBlock({
   if (code?.type !== "element" || String(code.properties["className"]) !== "language-mermaid") {
     return asWritten;
   }
-  // A fence that is not closed yet runs to the end of what there is.
-  if (written !== undefined && !/[`~]{3}\s*$/u.test(written)) {
-    return diagramComing;
-  }
   const [line] = code.children;
+  const source = line?.type === "text" ? line.value : "";
+  // A fence that is not closed yet runs to the end of what there is: the
+  // diagram is still being written, and is drawn as far as its lines are
+  // whole. The block's text ends with a line end whether its last line does
+  // or not, so that line always counts as one still being written.
+  const writing = written !== undefined && !/[`~]{3}\s*$/u.test(written);
   return (
     <Suspense fallback={diagramComing}>
-      <Diagram source={line?.type === "text" ? line.value : ""}>{asWritten}</Diagram>
+      <Diagram
+        source={writing ? source.slice(0, source.trimEnd().lastIndexOf("\n") + 1) : source}
+        writing={writing}
+      >
+        {asWritten}
+      </Diagram>
     </Suspense>
   );
 }

@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Download, Maximize2, Minimize2 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { DIAGRAM_BOX, DIAGRAM_PLACE, DiagramComing } from "@/components/diagram-frame.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Modal } from "@/components/ui/modal.tsx";
-import { draw, type Drawing, pictureUrl, png } from "@/lib/diagram.ts";
+import { EASE, MOTION_S, moving, PLAYED_MS } from "@/lib/diagram-motion.ts";
+import { draw, type Drawing, pictureUrl, png, sketching } from "@/lib/diagram.ts";
 import { useT } from "@/lib/i18n.tsx";
 import { createLogger } from "@/lib/log.ts";
 import { useTauriEvent, WINDOW_CLOSED } from "@/lib/use-tauri-event.ts";
@@ -20,6 +21,11 @@ const LEGIBLE = 12 / 14;
 const LARGEST = 2;
 /** How far one can zoom in. */
 const CLOSEST = 4;
+/** The size of a picture follows its drawing over the time the parts of the
+ *  drawing take to their places. */
+const GROWING = ["width", "height"]
+  .map((side) => `${side} ${MOTION_S}s cubic-bezier(${EASE.join(",")})`)
+  .join(",");
 
 interface Size {
   width: number;
@@ -47,34 +53,85 @@ function useRoom(ref: React.RefObject<HTMLElement | null>): Size | undefined {
   return room;
 }
 
+/** The width inside an element that comes and goes, as it changes; unknown
+ *  until it is laid out. The width alone: the height of what holds a drawing
+ *  that grows changes with every frame. */
+function useWidth(element: HTMLElement | null | undefined): number | undefined {
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!element) {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [element]);
+  return width;
+}
+
+const STILL = "(prefers-reduced-motion: reduce)";
+
+function onStillChange(notify: () => void): () => void {
+  const query = globalThis.matchMedia(STILL);
+  query.addEventListener("change", notify);
+  return () => {
+    query.removeEventListener("change", notify);
+  };
+}
+
+/** Whether the system asks for less motion: a drawing then takes the place of
+ *  the one before it at once. */
+function useStill(): boolean {
+  return useSyncExternalStore(onStillChange, () => globalThis.matchMedia(STILL).matches);
+}
+
+/** The two SVGs of a drawing, one for each theme. */
+type Pictures = Pick<Drawing, "light" | "dark">;
+
 /** A drawing at `scale` times its own size, in the colours of the theme that
- *  is on. */
+ *  is on. Where it takes the place of the one before it, `moved` is the
+ *  pictures that show it on its way from that one, and `playing` says whether
+ *  it is on that way now: its size is then grown into. Such a drawing has its
+ *  size as a style as well — by the page's rules a picture's height follows
+ *  from its width, and a size that only follows cannot be grown into. */
 function Picture({
   drawing,
   scale,
   className,
+  moved,
+  playing,
 }: {
   drawing: Drawing;
   scale: number;
   className: string;
+  moved?: Pictures | undefined;
+  playing?: boolean | undefined;
 }): React.JSX.Element {
   const t = useT();
+  const size = { width: drawing.width * scale, height: drawing.height * scale };
+  const pictures = moved ?? drawing;
   const shared = {
-    width: drawing.width * scale,
-    height: drawing.height * scale,
+    ...size,
     draggable: false,
+    ...(playing !== undefined && { style: { ...size, ...(playing && { transition: GROWING }) } }),
   };
   return (
     <>
       <img
         {...shared}
-        src={pictureUrl(drawing.light)}
+        src={pictureUrl(pictures.light)}
         alt={t.markdown.diagram}
         className={cn("dark:hidden", className)}
       />
       <img
         {...shared}
-        src={pictureUrl(drawing.dark)}
+        src={pictureUrl(pictures.dark)}
         alt={t.markdown.diagram}
         className={cn("hidden dark:block", className)}
       />
@@ -256,34 +313,110 @@ function Viewer({
 
 /** A Mermaid diagram in a reply: as large as its text is the reply's, or as
  *  fits the reply's width. The whole of it is the button that shows the same
- *  drawing on the whole screen, as the glyph in its corner says. `children` is
- *  the block as the model wrote it, for one that is no diagram. */
+ *  drawing on the whole screen, as the glyph in its corner says. While the
+ *  model is `writing` it, `source` is what there is of it, and the drawing
+ *  grows with it, its parts moving to where the next line puts them.
+ *  `children` is the block as the model wrote it, for one that is no diagram. */
 export function Diagram({
   source,
+  writing = false,
   children,
 }: {
   source: string;
+  writing?: boolean;
   children: React.JSX.Element;
 }): React.JSX.Element {
   const t = useT();
+  const still = useStill();
   const [drawing, setDrawing] = useState<Drawing | "unreadable" | undefined>(undefined);
+  // The drawing on its way from the one before it, and the one whose way is
+  // over: until then its size is grown into, and follows the window at once
+  // after.
+  const [moved, setMoved] = useState<Pictures | undefined>(undefined);
+  const [played, setPlayed] = useState<Pictures | undefined>(undefined);
+  // What the last drawing shown came after, and when.
+  const shownRef = useRef<{ drawing: Drawing | undefined; at: number }>({
+    drawing: undefined,
+    at: 0,
+  });
+  // The drawings of the diagram while it is written.
+  const sketchRef = useRef<ReturnType<typeof sketching> | undefined>(undefined);
+  // The box the drawing has, whose width its size is counted from: a size in
+  // numbers can be grown into, one the page works out cannot.
+  const [box, setBox] = useState<HTMLButtonElement | null | undefined>(undefined);
+  const room = useWidth(box);
   // Whether the drawing is on the whole screen — or the window on its way to
   // that size or back, with nothing to be seen on it: whatever was laid out
   // for one size would flash up at the other.
   const [viewer, setViewer] = useState<"growing" | "open" | "shrinking" | undefined>(undefined);
 
+  // A drawing takes the place of the one before it, its parts moving there
+  // from where that one had them — unless the system asks for less motion.
+  const show = useEffectEvent((next: Drawing): void => {
+    const before = shownRef.current.drawing;
+    if (before?.light !== next.light) {
+      shownRef.current = { drawing: next, at: performance.now() };
+      setMoved(
+        before && !still
+          ? { light: moving(before.light, next.light), dark: moving(before.dark, next.dark) }
+          : undefined,
+      );
+    }
+    setDrawing(next);
+  });
   useEffect(() => {
+    if (!moved) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setPlayed(moved);
+    }, PLAYED_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [moved]);
+
+  useEffect(() => {
+    if (!writing) {
+      return;
+    }
+    const sketch = sketching(show);
+    sketchRef.current = sketch;
+    return () => {
+      sketch.stop();
+    };
+  }, [writing]);
+  useEffect(() => {
+    // While it is written, lines that cannot be drawn yet leave the drawing
+    // before them.
+    if (writing) {
+      sketchRef.current?.write(source);
+      return;
+    }
     let stale = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       const drawn = await draw(source);
-      if (!stale) {
-        setDrawing(drawn ?? "unreadable");
+      if (stale) {
+        return;
       }
+      // The last step of one that was being written is left to play first.
+      timer = setTimeout(
+        () => {
+          if (drawn) {
+            show(drawn);
+          } else {
+            setDrawing("unreadable");
+          }
+        },
+        shownRef.current.at + PLAYED_MS - performance.now(),
+      );
     })();
     return () => {
       stale = true;
+      clearTimeout(timer);
     };
-  }, [source]);
+  }, [source, writing]);
 
   // The window grows for the viewer and goes back with it — also when the
   // reply goes away under it, for that of a new copy.
@@ -321,9 +454,11 @@ export function Diagram({
   if (drawing === "unreadable") {
     return children;
   }
+  const fitted = room === undefined ? undefined : Math.min(1, room / drawing.width);
   return (
     <div className={DIAGRAM_PLACE}>
       <button
+        ref={setBox}
         type="button"
         aria-label={t.markdown.fullScreen}
         className={cn(
@@ -334,7 +469,17 @@ export function Diagram({
           setViewer("growing");
         }}
       >
-        <Picture drawing={drawing} scale={1} className="h-auto max-w-full" />
+        {fitted === undefined ? (
+          <Picture drawing={drawing} scale={1} className="h-auto max-w-full" />
+        ) : (
+          <Picture
+            drawing={drawing}
+            scale={fitted}
+            className="max-w-none"
+            moved={moved}
+            playing={moved !== undefined && moved !== played}
+          />
+        )}
         {/* Within the box's margin, so that it covers nothing of a diagram. */}
         <span
           title={t.markdown.fullScreen}
