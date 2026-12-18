@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use tauri::Manager;
 
 /// The folder the copies are kept in: `repositories/` among the data the app
@@ -329,33 +329,12 @@ fn update_all(app: &tauri::AppHandle) {
     }
 }
 
-/// How often the copies are brought up to date while the app runs, after
-/// the once at its start — as often as the app looks for its own update
-/// (CHECK_INTERVAL_MS in src/lib/updater.ts; pinned by a ts_mirror test in
-/// lib.rs).
-pub(crate) const UPDATE_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
-
-/// How often the clock is looked at for that. A thread that waits may count
-/// none of the time the computer sleeps through — Linux and Windows say that
-/// it does not — so the day is told by the clock rather than waited out, or
-/// it would last for as long as the computer takes to be awake for one.
-const LOOK_EVERY: Duration = Duration::from_secs(60 * 60);
-
-/// Keep the copies up to date for as long as the app runs: now, and every
-/// `UPDATE_EVERY` from then on, on a thread of its own — the network takes
-/// its time.
+/// Keep the copies up to date for as long as the app runs: now, and once a
+/// day from then on, on a thread of its own — the network takes its time.
 pub(crate) fn keep_current(app: &tauri::AppHandle) {
     let app = app.clone();
-    aside(move || {
-        loop {
-            update_all(&app);
-            let updated = SystemTime::now();
-            while updated.elapsed().is_ok_and(|since| since < UPDATE_EVERY) {
-                std::thread::sleep(LOOK_EVERY);
-            }
-        }
-    })
-    .or_log("start keeping the repositories' copies up to date");
+    crate::every_day("prompt repositories", move || update_all(&app))
+        .or_log("start keeping the repositories' copies up to date");
 }
 
 /// Bring the copy at `path` — a repository's, one on the list — up to date

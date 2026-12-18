@@ -444,10 +444,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   save_diagram: () => null,
   // The page IS the window, on screen (what useWindowOpen asks).
   "plugin:window|is_visible": () => true,
-  // The updater's "is an update on offer?" read, and the About window's own
-  // check for one: none, ever, here.
-  update_state: () => null,
-  "plugin:updater|check": () => null,
+  // What Rust says of the app's update, and the About window's look for
+  // one: none, ever, here.
+  update_state: () => ({ update: { phase: "none" }, check: "idle" }),
+  check_update: () => null,
   // The trigger's last word on itself: nothing to report — it works.
   trigger_status: () => null,
   // What the popup lists, and what the settings window's prompts tab does:

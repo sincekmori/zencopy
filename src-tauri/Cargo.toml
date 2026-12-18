@@ -28,10 +28,9 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-autostart = "2"
 # Open the repository URL in the user's default browser (About window).
 tauri-plugin-opener = "2"
-# Auto-update from GitHub Releases (signed artifacts + latest.json), applied
-# from the About window; process provides the relaunch after install.
+# Auto-update from GitHub Releases (signed artifacts + latest.json): the
+# app downloads a newer version and installs it when it next starts.
 tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

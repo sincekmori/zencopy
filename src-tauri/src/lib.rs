@@ -25,6 +25,8 @@ mod shell;
 mod stats;
 /// The locale-aware tray menu, and the macOS app menu.
 mod tray;
+/// The app's own updates: looked for, downloaded, installed at a start.
+mod updates;
 /// Window placement and reveal helpers.
 mod windows;
 
@@ -56,6 +58,7 @@ use crate::stats::{
 #[cfg(target_os = "macos")]
 use crate::tray::build_app_menu;
 use crate::tray::{LOCALE_CHANGED, app_locale, build_tray_menu, locale_from_tag};
+use crate::updates::{check_update, install_update, update_state};
 use crate::windows::{
     conceal_window, current_corner, expand_popup, open_about, open_settings, reveal_popup,
     reveal_window, summon_popup,
@@ -124,6 +127,32 @@ pub(crate) async fn off_runtime<T: Send + 'static>(
         .map_err(|error| error.to_string())
 }
 
+/// Do `work` now and once a day from then on, for as long as the app runs, on
+/// a thread of its own called `name`: the copies of added repositories are
+/// brought up to date so, and the app's own version is looked for. A thread
+/// that waits may count none of the time the computer sleeps through — Linux
+/// and Windows say that it does not — so the day is told by the clock rather
+/// than waited out, or it would last for as long as the computer takes to be
+/// awake for one.
+pub(crate) fn every_day(name: &str, mut work: impl FnMut() + Send + 'static) -> Result<(), String> {
+    const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+    /// How often the clock is looked at.
+    const LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+    std::thread::Builder::new()
+        .name(name.to_string())
+        .spawn(move || {
+            loop {
+                work();
+                let done = std::time::SystemTime::now();
+                while done.elapsed().is_ok_and(|since| since < DAY) {
+                    std::thread::sleep(LOOK_EVERY);
+                }
+            }
+        })
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
 /// The latest trigger status copycopy reported. The status handler in setup
 /// writes it; `trigger_status` serves it to windows that open after the
 /// report landed (welcome, settings) — live updates ride the
@@ -149,7 +178,7 @@ fn report_trigger_status(app: &tauri::AppHandle, status: copycopy::TriggerStatus
 /// Give the tray its menu anew, in `locale`: its labels follow the
 /// language, its update item the version on offer. `when` is what changed,
 /// for the log.
-fn relabel_tray(app: &tauri::AppHandle, locale: crate::tray::Locale, when: &str) {
+pub(crate) fn relabel_tray(app: &tauri::AppHandle, locale: crate::tray::Locale, when: &str) {
     match build_tray_menu(app, locale) {
         Ok(menu) => {
             if let Some(tray) = app.tray_by_id("main") {
@@ -159,36 +188,6 @@ fn relabel_tray(app: &tauri::AppHandle, locale: crate::tray::Locale, when: &str)
         }
         Err(error) => log::warn!("tray relabel on {when} failed: {error}"),
     }
-}
-
-/// The version the update manager (src/lib/updater.ts, hosted by the hidden
-/// About window) currently offers, `None` when up to date. Written via
-/// `set_update_state`; read by the tray menu builder and by windows that load
-/// after the announcement (`update_state`).
-pub(crate) static UPDATE_VERSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-/// The pending update's version for late-loading windows (the popup's hint);
-/// live changes ride the `update-state` event.
-#[tauri::command]
-fn update_state() -> Option<String> {
-    lock(&UPDATE_VERSION).clone()
-}
-
-/// Store the offered version, relabel the tray with (or without) its update
-/// item, and broadcast `update-state` to every window.
-#[tauri::command]
-fn set_update_state(app: tauri::AppHandle, version: Option<String>) {
-    {
-        // Let go before the tray menu is built: its builder reads this too.
-        let mut latest = lock(&UPDATE_VERSION);
-        if *latest == version {
-            return; // the 24h re-check found nothing new — no tray churn
-        }
-        latest.clone_from(&version);
-    }
-    relabel_tray(&app, app_locale(&app), "update state change");
-    app.emit("update-state", &version)
-        .or_log("emit update-state");
 }
 
 /// One log line per status report, at a severity matching what it means for
@@ -297,10 +296,8 @@ pub fn run() {
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
                 reveal_window(app, "settings");
             }))
-            // Auto-update: the About window checks GitHub Releases on startup
-            // and installs on request; process provides the relaunch after.
-            .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_process::init());
+            // The app's own updates (updates.rs).
+            .plugin(tauri_plugin_updater::Builder::new().build());
     }
 
     // Debug is ours to use, not our dependencies'. A chatty crate (html5ever
@@ -396,7 +393,8 @@ pub fn run() {
             save_diagram,
             trigger_status,
             update_state,
-            set_update_state
+            check_update,
+            install_update
         ])
         // The one menu handler. Tauri hands every menu event — the tray's and
         // the macOS app menu's alike — to every registered handler, so a
@@ -514,6 +512,10 @@ pub fn run() {
             // The copies of the repositories on the list are brought up to
             // date now, and once a day from now on, off this thread.
             crate::repositories::keep_current(app.handle());
+            // An update that an earlier run downloaded is installed now, and
+            // a newer version is looked for now and once a day, off this
+            // thread as well.
+            crate::updates::start(app.handle());
 
             // The one and only trigger: global Ctrl/Cmd + C + C, via copycopy.
             // `start` must run on the main run loop thread (this setup hook); the
@@ -618,19 +620,6 @@ mod ts_mirror_tests {
     const SETTINGS_TS: &str = include_str!("../../src/lib/settings.ts");
     const CAPTURE_TS: &str = include_str!("../../src/lib/capture.ts");
     const PROMPTS_TS: &str = include_str!("../../src/lib/prompts.ts");
-
-    /// The copies of added repositories are brought up to date as often as
-    /// the app looks for its own update: one day, said once on each side.
-    #[test]
-    fn repositories_are_updated_as_often_as_the_app_is_looked_for() {
-        const UPDATER_TS: &str = include_str!("../../src/lib/updater.ts");
-        let day = crate::repositories::UPDATE_EVERY;
-        assert_eq!(day, std::time::Duration::from_secs(24 * 60 * 60));
-        assert!(
-            UPDATER_TS.contains("const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;"),
-            "updater.ts must look for an update once a day, as repositories.rs brings its copies up to date"
-        );
-    }
 
     #[test]
     fn store_file_matches_the_frontend() {

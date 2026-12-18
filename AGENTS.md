@@ -37,7 +37,7 @@ A linter's finding is fixed, not silenced: a rule is disabled inline only with a
 Each script's header says what it takes and what it does.
 
 - `bun run dev-reset` (`-y` skips the confirmation) — the local app state back to a clean first run: config with API keys, settings store, logs, autostart entry
-- `VITE_ZENCOPY_FAKE_UPDATE=9.9.9 bun tauri dev` — fakes an available update, to exercise the update UI without publishing a release
+- `ZENCOPY_FAKE_UPDATE=9.9.9 bun tauri dev` — fakes an available update, to exercise the update UI without publishing a release
 - `bun run screenshot [scenario …] [--locale <code>]` — the app's screens per locale, for the docs, in headless WebKit (one-time `bunx playwright install webkit`); commit only the shots a doc actually uses
 - `bun run demo-video [--locale <code>] [--record]` — the docs' demo videos: a plain run replays the recordings and calls no model, `--record` has the model answer afresh and needs `GEMINI_API_KEY`; needs ffmpeg 9 on PATH besides the screenshot prerequisites
 - The windows open without the app: on the dev server (`bun run dev`), `/screenshot.html` renders one over a mock of Tauri's IPC — `?window=popup&screenshot=popup-result`, `?tab=prompts`, `?window=about`, each with `&locale=<code>`; [src/lib/screenshot-scenarios.ts](src/lib/screenshot-scenarios.ts) lists the parameters.
@@ -82,8 +82,9 @@ In the backend (`src-tauri/`):
   Don't claim broader Linux coverage than that in docs or UI.
 - **The UI and the docs name no file sync service and no Git host.**
   The app knows nothing of what keeps a folder current, and reads a repository with the computer's own `git`: a folder is whatever the system shows as one.
-- **The app keeps nothing for an earlier configuration's shape.**
-  A change to what a configuration file holds goes into the two migration scripts, which users run by hand, once, after the update: [scripts/migrate-config.sh](scripts/migrate-config.sh) (macOS and Linux, around the system's perl) and [scripts/migrate-config.ps1](scripts/migrate-config.ps1) (Windows PowerShell 5.1 — ASCII only, since that one reads a script without a byte-order mark in the system's code page).
+- **From v0.21.0 on, the app brings a configuration to its own shape by itself.**
+  An update installs itself at a start of the app, so nobody is there to run a script after one: a change to what a configuration file holds comes with its migration, run at that start (`migrate_config` in [src-tauri/src/config.rs](src-tauri/src/config.rs)).
+  What a version below 0.21.0 left is not read by the app: for that there are the two migration scripts, which users run by hand, once: [scripts/migrate-config.sh](scripts/migrate-config.sh) (macOS and Linux, around the system's perl) and [scripts/migrate-config.ps1](scripts/migrate-config.ps1) (Windows PowerShell 5.1 — ASCII only, since that one reads a script without a byte-order mark in the system's code page).
   They write JSON as the app writes it everywhere: two spaces a level, line feeds, and one to end the file.
 - **The version is package.json's, and nowhere else**: the app, its installers, the update manifest and the site's download links are built from that one number.
   A release is a tag `v<that version>`; the release workflow refuses a tag that says another number.
