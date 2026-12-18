@@ -3,6 +3,7 @@
 // reply without one never waits for either.
 import { createMermaid, MermaidError, type RenderResult } from "mermaid";
 import { type DiagramRepair, repairDiagram } from "mermaid-repair";
+import { streamDiagram } from "mermaid-stream";
 import { createLogger } from "@/lib/log.ts";
 
 const log = createLogger("diagram");
@@ -127,83 +128,21 @@ export async function repaired(source: string): Promise<Repair> {
   return made;
 }
 
-/** The drawing of a diagram, a model's slips repaired. `undefined` for a
- *  source Mermaid cannot read even so, which the reply then shows as the model
- *  wrote it. */
-export async function draw(source: string): Promise<Drawing | undefined> {
-  const repair = await repaired(source);
-  return repair.ok ? repair.drawing : undefined;
-}
-
-/** A diagram the model is still writing, drawn as far as its lines go
- *  (mermaid-repair). `undefined` while there is too little of it to show: a
- *  drawing says something from its second part on, and Mermaid names each of
- *  them (`data-id`). */
-async function drawUnfinished(source: string): Promise<Drawing | undefined> {
-  const repair = await repairDiagram(source, { mermaid, draw: drawn, unfinished: true });
-  return repair.ok && repair.drawing.light.split(" data-id=").length > 2
-    ? repair.drawing
-    : undefined;
-}
-
-/** The least time a drawing of a diagram that is being written is on show
- *  before the next takes its place, in ms: it is looked at meanwhile. */
-const STEP_MS = 600;
-
-/** Draws a diagram while the model writes it. `write` takes what there is of
- *  it, each time more, and `show` is given the drawings: one at a time and of
- *  the latest text only — a computer too slow for every line skips lines
- *  rather than falls behind — and each on show for a while before the next. */
-export function sketching(show: (drawing: Drawing) => void): {
-  write: (source: string) => void;
-  stop: () => void;
-} {
-  let latest: string | undefined;
-  let busy = false;
-  let stopped = false;
-  let shownAt = Number.NEGATIVE_INFINITY;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const step = async (source: string): Promise<void> => {
-    busy = true;
-    try {
-      const drawing = await drawUnfinished(source);
-      if (drawing && !stopped) {
-        shownAt = performance.now();
-        show(drawing);
-      }
-    } finally {
-      busy = false;
-      plan();
-    }
-  };
-  // The next drawing, where there is more to draw and no drawing under way.
-  function plan(): void {
-    if (latest === undefined || busy || stopped || timer !== undefined) {
-      return;
-    }
-    timer = setTimeout(
-      () => {
-        timer = undefined;
-        const source = latest;
-        latest = undefined;
-        if (source !== undefined) {
-          void step(source);
-        }
-      },
-      Math.max(0, shownAt + STEP_MS - performance.now()),
-    );
-  }
-  return {
-    write(source) {
-      latest = source;
-      plan();
-    },
-    stop() {
-      stopped = true;
-      clearTimeout(timer);
-    },
-  };
+/** Shows a diagram while the model writes it, and once it is whole
+ *  (mermaid-stream). `write` takes what there is of it, each time more, and
+ *  `finish` the whole of it; `show` is given the drawings, each with the one
+ *  it takes the place of. One that is still being written is drawn as far as
+ *  its lines go, and no drawing of it is kept. */
+export function streaming(
+  show: (drawing: Drawing, before: Drawing | undefined) => void,
+): ReturnType<typeof streamDiagram<Drawing>> {
+  return streamDiagram({
+    repair: (source, unfinished) =>
+      unfinished ? repairDiagram(source, { mermaid, draw: drawn, unfinished }) : repaired(source),
+    // The parts of a drawing are the same in both of its pictures.
+    svg: (drawing) => drawing.light,
+    show,
+  });
 }
 
 /** An SVG as a picture's address. As a picture it loads nothing, its links

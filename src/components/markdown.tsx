@@ -173,8 +173,8 @@ function CodeBlock({
   children,
 }: React.ComponentProps<"pre"> & ExtraProps): React.JSX.Element | undefined {
   const { start, end } = node?.position ?? {};
-  const written = useContext(WritingContext)?.slice(start?.offset, end?.offset);
-  if (written !== undefined && !written.includes("\n")) {
+  const written = useContext(WritingContext);
+  if (written !== undefined && !written.slice(start?.offset, end?.offset).includes("\n")) {
     return undefined; // the first line, which says what it is, is still to come
   }
   const asWritten = <pre>{children}</pre>;
@@ -183,18 +183,17 @@ function CodeBlock({
     return asWritten;
   }
   const [line] = code.children;
-  const source = line?.type === "text" ? line.value : "";
-  // A fence that is not closed yet runs to the end of what there is: the
-  // diagram is still being written, and is drawn as far as its lines are
-  // whole. The block's text ends with a line end whether its last line does
-  // or not, so that line always counts as one still being written.
-  const writing = written !== undefined && !/[`~]{3}\s*$/u.test(written);
+  // The diagram as the model wrote it: the block's text has a line end more,
+  // which the renderer adds whether the last line has one or not.
+  const source = line?.type === "text" ? line.value.replace(/\n$/u, "") : "";
+  // A fence that is not closed yet runs to the end of what there is. Until
+  // something follows the block, the diagram counts as still being written,
+  // and is drawn as far as its lines are whole.
+  const writing =
+    written !== undefined && end?.offset !== undefined && !written.slice(end.offset).trim();
   return (
     <Suspense fallback={diagramComing}>
-      <Diagram
-        source={writing ? source.slice(0, source.trimEnd().lastIndexOf("\n") + 1) : source}
-        writing={writing}
-      >
+      <Diagram source={source} writing={writing}>
         {asWritten}
       </Diagram>
     </Suspense>

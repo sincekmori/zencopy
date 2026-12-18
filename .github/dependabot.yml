@@ -21,6 +21,7 @@ updates:
         - ai-sdk-catalog
         - ai-sdk-ping
         - mermaid-repair
+        - mermaid-stream
     ignore:
       # The React Compiler is built against Babel 7 and, under Babel 8, skips
       # components without a word (react/react#36868; AGENTS.md).

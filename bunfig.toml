@@ -2,4 +2,4 @@
 # mitigation) stays in force here; only our own libraries are exempt, so a
 # fresh release of one of them is installable the day it ships.
 [install]
-minimumReleaseAgeExcludes = ["ai-sdk-catalog", "ai-sdk-ping", "mermaid-repair"]
+minimumReleaseAgeExcludes = ["ai-sdk-catalog", "ai-sdk-ping", "mermaid-repair", "mermaid-stream"]
