@@ -419,7 +419,17 @@ pub fn run() {
         .setup(|app| {
             // First thing, before anything reads the config dir: run pending
             // config migrations (none yet) and stamp the running version.
-            crate::config::migrate_config(app.handle());
+            let first_start = crate::config::migrate_config(app.handle());
+            // The app starts with the computer unless the user says otherwise
+            // (the settings window's General tab): that is switched on once,
+            // as the app first starts — and not for a dev build, whose files
+            // are a build's, not an installed app's.
+            if first_start && !tauri::is_dev() {
+                use tauri_plugin_autostart::ManagerExt;
+                app.autolaunch()
+                    .enable()
+                    .or_log("switch on the start with the computer");
+            }
             crate::windows::follow_text_size(app);
             #[cfg(target_os = "linux")]
             crate::windows::expose_popup_to_shell(app);

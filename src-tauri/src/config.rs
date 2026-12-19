@@ -94,22 +94,24 @@ const VERSION_FILE: &str = "version";
 /// compatibility freely — but the stamp is written from now on so a future
 /// release can tell which layout it inherited (rename a config file, rewrite a
 /// schema) before anything reads the directory. Runs before the first config
-/// read; call it early in setup.
-pub(crate) fn migrate_config(app: &tauri::AppHandle) {
+/// read; call it early in setup. Says whether the app starts for the first
+/// time here: no version had left its stamp — on a computer it is new to, and
+/// after a factory reset.
+pub(crate) fn migrate_config(app: &tauri::AppHandle) -> bool {
     let Some(dir) = config_base(app) else {
         log::warn!("config dir unavailable; skipping the version stamp");
-        return;
+        return false;
     };
-    migrate_config_dir(&dir, &app.package_info().version.to_string());
+    migrate_config_dir(&dir, &app.package_info().version.to_string())
 }
 
-fn migrate_config_dir(dir: &std::path::Path, current: &str) {
+fn migrate_config_dir(dir: &std::path::Path, current: &str) -> bool {
     let file = dir.join(VERSION_FILE);
     let previous = std::fs::read_to_string(&file)
         .ok()
         .map(|s| s.trim().to_string());
     if previous.as_deref() == Some(current) {
-        return;
+        return false;
     }
     // Future migrations run HERE, keyed on `previous`, before the stamp below
     // records `current`. `None` means either a fresh install or a directory
@@ -124,6 +126,7 @@ fn migrate_config_dir(dir: &std::path::Path, current: &str) {
     {
         log::warn!("recording the app version failed: {error}");
     }
+    previous.is_none()
 }
 
 /// Path to the user's catalog config.
@@ -397,6 +400,14 @@ mod version_stamp_tests {
         migrate_config_dir(&dir, "0.14.0");
         let stamped = std::fs::read_to_string(dir.join(VERSION_FILE)).unwrap();
         assert_eq!(stamped, "0.14.0\n");
+    }
+
+    #[test]
+    fn only_a_start_without_a_stamp_is_the_first() {
+        let dir = scratch_dir("stamp-first");
+        assert!(migrate_config_dir(&dir, "0.14.0"));
+        assert!(!migrate_config_dir(&dir, "0.14.0"));
+        assert!(!migrate_config_dir(&dir, "0.15.0"));
     }
 
     #[test]
