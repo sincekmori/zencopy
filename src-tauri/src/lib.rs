@@ -431,8 +431,6 @@ pub fn run() {
                     .or_log("switch on the start with the computer");
             }
             crate::windows::follow_text_size(app);
-            #[cfg(target_os = "linux")]
-            crate::windows::expose_popup_to_shell(app);
             // One-line banner so an attached log answers "which version, on
             // what?" without a follow-up question.
             let os = os_info::get();
@@ -558,6 +556,9 @@ pub fn run() {
                         // do what it says, whichever prompt this copy runs.
                         let problems = problems(&handle, &read, &rules, &prompts);
                         let corner = current_corner(&handle);
+                        // Where the window in front was: the popup opens on
+                        // its screen.
+                        let front = event.window_placement;
                         let payload = build_capture_payload(&event, source, &resolved, problems);
                         log::debug!(
                             "capture: kind={} runnable={}",
@@ -567,7 +568,7 @@ pub fn run() {
                         // Emit first: the webview starts rendering the new
                         // capture while the window work happens, not after it.
                         handle.emit("capture", payload).or_log("emit capture");
-                        summon_popup(&handle, corner);
+                        summon_popup(&handle, corner, front);
                     },
                     // States where the trigger is silently inactive (Linux: GNOME
                     // extension pending a relogin, unsupported compositor) must
@@ -971,6 +972,7 @@ mod ts_mirror_tests {
             exec_path: String::new(),
             window_title: String::new(),
             url: None,
+            window_placement: None,
             process_id: 0,
             content: copycopy::Captured::Text {
                 text: "copied".to_string(),

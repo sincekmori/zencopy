@@ -115,33 +115,154 @@ pub(crate) fn follow_text_size(app: &tauri::App) {
     });
 }
 
-/// Linux: the popup is a listed window — in Alt+Tab, the overview, the dock
-/// — not a skip-taskbar one. The conf's `skipTaskbar` is meant for Windows,
-/// where it removes nothing but the taskbar button (`ITaskbarList::DeleteTab`)
-/// of a panel that floats above everything anyway. On GNOME the same flag
-/// hides the popup from every window list, and Tiling Assistant — Ubuntu's
-/// default since 23.10, which takes over Super+←/→ there — refuses to tile a
-/// skip-taskbar window at all (`tile()` in its tilingWindowManager.js returns
-/// on `is_skip_taskbar()`), so a panel the user drags, resizes, and tiles
-/// must not carry it. Mutter's own tiling never minded; the extension does.
-#[cfg(target_os = "linux")]
-pub(crate) fn expose_popup_to_shell(app: &tauri::App) {
-    if let Some(popup) = app.get_webview_window("popup") {
-        popup
-            .set_skip_taskbar(false)
-            .or_log("popup: listing it in the shell");
+/// macOS: whether `window` is on the desktop (Space) the user is on right
+/// now. A window that is on show may be on another one, where the user left
+/// it. AppKit is asked on the main thread — at once, where this is it — and
+/// where it does not say, the window counts as here.
+#[cfg(target_os = "macos")]
+fn on_active_space(window: &WebviewWindow) -> bool {
+    let (answer, heard) = std::sync::mpsc::channel();
+    let asked = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let here = asked.ns_window().map(|ns_window| {
+                // SAFETY: the pointer is this window's own NSWindow, which
+                // lives for as long as the window does.
+                unsafe { &*ns_window.cast::<objc2_app_kit::NSWindow>() }.isOnActiveSpace()
+            });
+            answer.send(here).or_log("say which Space a window is on");
+        })
+        .or_log(&format!("{}: ask on the main thread", window.label()));
+    heard.recv().ok().and_then(Result::ok).unwrap_or(true)
+}
+
+/// Windows: bring `window` to the virtual desktop the user is on, before it
+/// is shown or focused. A window is on one desktop there, and showing it where
+/// it is takes the user back to that one. The desktop the user is on is that
+/// of the window in front; where that one is on none — after the tray's menu
+/// it is the tray icon's own hidden window — the window is left where it is,
+/// and Windows takes the user to it.
+///
+/// It is done on a thread of its own, and is done when this comes back. On
+/// the main thread the system can refuse it (`RPC_E_CANTCALLOUT_ININPUTSYNCCALL`):
+/// COM makes no call to another process, here the shell, from a thread that is
+/// in the middle of answering another program's message.
+#[cfg(windows)]
+fn come_to_current_desktop(window: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::{
+        CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+    };
+    use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+    fn bring(hwnd: HWND) -> windows::core::Result<()> {
+        // SAFETY: COM is set up on the thread this runs on, and the handles are
+        // a window's of this app and the one Windows names as in front.
+        unsafe {
+            let desktops: IVirtualDesktopManager =
+                CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_ALL)?;
+            if desktops.IsWindowOnCurrentVirtualDesktop(hwnd)?.as_bool() {
+                return Ok(());
+            }
+            let here = desktops.GetWindowDesktopId(GetForegroundWindow())?;
+            desktops.MoveWindowToDesktop(hwnd, &here)
+        }
+    }
+
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    // A handle is a number to every thread; only its type is not sent to one.
+    let handle = hwnd.0 as usize;
+    let brought = std::thread::spawn(move || {
+        // SAFETY: the thread is new, and what it sets up it takes down again,
+        // after `bring` has let go of all it asked COM for.
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+            let brought = bring(HWND(handle as *mut _));
+            CoUninitialize();
+            brought
+        }
+    })
+    .join();
+    // A panic in there is in the log already, by the panic hook.
+    if let Ok(brought) = brought {
+        brought.or_log(&format!(
+            "{}: come to the desktop the user is on",
+            window.label()
+        ));
     }
 }
 
-/// Show `window` on the desktop (macOS Space) the user is on right now, focused,
-/// and pin it there. A hidden window keeps its previous Space assignment, so a
-/// plain `show` could surface it on the wrong desktop; joining all Spaces just
-/// for the instant of `show` moves it to the active one, and dropping the flag
-/// right after keeps it from following the user to other desktops (it would
-/// resurface behind whatever is already there — a window should exist only on
-/// the desktop where it was summoned).
+/// Windows: have the system let this app bring `window` to the front, ahead
+/// of the request. It lets no app do that while the user is in another one —
+/// unless the last input was that app's own — and has the window's button on
+/// the taskbar ask for attention instead, in red and for seconds. So this app
+/// sends an input of its own that does nothing: a mouse event without a move
+/// and without a button. tao has a way as well, but only once it has been
+/// refused: it presses Alt, which the program in front gets to hear.
+#[cfg(windows)]
+fn allow_to_front(window: &WebviewWindow) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+
+    // On the main thread, where the request for the front is made next.
+    window
+        .run_on_main_thread(|| {
+            let nothing = INPUT {
+                r#type: INPUT_MOUSE,
+                ..Default::default()
+            };
+            let mut in_front = 0;
+            // SAFETY: the process is written to a number of ours, and the input
+            // is read from an array that outlives the call.
+            unsafe {
+                GetWindowThreadProcessId(GetForegroundWindow(), Some(&raw mut in_front));
+                if in_front != std::process::id() {
+                    SendInput(&[nothing], size_of::<INPUT>() as i32);
+                }
+            }
+        })
+        .or_log(&format!("{}: ask on the main thread", window.label()));
+}
+
+/// Show `window` on the desktop the user is on right now, focused.
+///
+/// macOS pins it there: a window is on the Space where it was last asked for,
+/// and on no other. One that is on show on another Space is taken from there
+/// first — shown where it is, it would stay there. And a hidden window keeps
+/// its previous Space assignment, so a plain `show` could surface it on the
+/// wrong desktop; joining all Spaces just for the instant of `show` moves it
+/// to the active one, and dropping the flag right after keeps it from
+/// following the user to other desktops (it would resurface behind whatever
+/// is already there).
+///
+/// Linux moves it to the workspace the user is on: see
+/// `focus_with_server_time`.
+///
+/// Windows moves it to the virtual desktop the user is on: see
+/// `come_to_current_desktop`. Hiding a window and showing it again at once
+/// does not do it there — it comes back on the desktop it was on, as was seen
+/// on Windows 11 (2026-12), and only shown some 50 ms later on the one the
+/// user is on; a wait is no way to place a window.
+///
+/// The popup has its button on the taskbar, and is listed where windows are
+/// (no `skipTaskbar` in tauri.conf.json). Without one, Windows shows it on
+/// every virtual desktop at once, and on GNOME it is in no window list and
+/// Tiling Assistant — Ubuntu's default since 23.10, which takes over
+/// Super+←/→ there — refuses to tile it (`tile()` in its
+/// tilingWindowManager.js returns on `is_skip_taskbar()`).
 pub(crate) fn show_on_active_space(window: &WebviewWindow) {
     let label = window.label();
+    #[cfg(target_os = "macos")]
+    if window.is_visible().unwrap_or(false) && !on_active_space(window) {
+        window
+            .hide()
+            .or_log(&format!("{label}: leaving the Space it was on"));
+    }
+    #[cfg(windows)]
+    come_to_current_desktop(window);
     #[cfg(target_os = "macos")]
     window
         .set_visible_on_all_workspaces(true)
@@ -150,6 +271,8 @@ pub(crate) fn show_on_active_space(window: &WebviewWindow) {
     // Focused, so Escape and the popup's number-key slots work right away.
     #[cfg(target_os = "linux")]
     focus_with_server_time(window);
+    #[cfg(windows)]
+    allow_to_front(window);
     #[cfg(not(target_os = "linux"))]
     window.set_focus().or_log(&format!("{label}: focus"));
     #[cfg(target_os = "macos")]
@@ -191,6 +314,9 @@ pub(crate) fn focus_with_server_time(window: &WebviewWindow) {
                     gtk_window.realize();
                 }
                 let x11: gdkx11::X11Window = gtk_window.window()?.downcast().ok()?;
+                // A window left on another workspace comes to this one:
+                // presented where it is, it would take the user back there.
+                x11.move_to_current_desktop();
                 let time = unsafe { gdkx11::ffi::gdk_x11_get_server_time(x11.to_glib_none().0) };
                 gtk_window.present_with_time(time);
                 Some(())
@@ -251,16 +377,101 @@ fn restore(window: &WebviewWindow) {
         .or_log(&format!("{}: restore", window.label()));
 }
 
-/// Show the popup pinned to the user's chosen corner of the active monitor's work
-/// area. A fixed corner is predictable and never clipped — a calmer fit than
-/// chasing the pointer or the (not-yet-reliable) text selection.
-fn show_popup_in_corner(handle: &tauri::AppHandle, popup: &WebviewWindow, corner: Corner) {
-    // The monitor the user is working on (where the cursor is), else the primary.
-    let monitor = monitor_at_cursor(handle).or_else(|| handle.primary_monitor().ok().flatten());
+/// The monitor the window in front was on as the trigger was pulled.
+fn monitor_of(
+    handle: &tauri::AppHandle,
+    front: copycopy::WindowPlacement,
+) -> Option<tauri::Monitor> {
+    let monitors = handle.available_monitors().ok()?;
+    let edges: Vec<Edges> = monitors
+        .iter()
+        .map(|monitor| {
+            // One unit for all of them: macOS and GTK have one, which Tauri
+            // multiplies by each monitor's own scale.
+            let scale = if cfg!(windows) {
+                1.0
+            } else {
+                monitor.scale_factor()
+            };
+            let left = f64::from(monitor.position().x) / scale;
+            let top = f64::from(monitor.position().y) / scale;
+            Edges {
+                left,
+                top,
+                right: left + f64::from(monitor.size().width) / scale,
+                bottom: top + f64::from(monitor.size().height) / scale,
+            }
+        })
+        .collect();
+    let index = monitor_index(&edges, front)?;
+    monitors.into_iter().nth(index)
+}
+
+/// Where a monitor begins and ends, in a unit all monitors share.
+#[derive(Clone, Copy)]
+struct Edges {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
+}
+
+/// Which of `monitors` holds the centre of the window in front, or is nearest
+/// to it. The unit copycopy has the window in need not be theirs — on GNOME
+/// it is up to a setting — so what is asked is how far across and down the
+/// whole of the desktop the centre lies, which is the same in any unit.
+fn monitor_index(monitors: &[Edges], front: copycopy::WindowPlacement) -> Option<usize> {
+    let all = monitors.iter().copied().reduce(|a, b| Edges {
+        left: a.left.min(b.left),
+        top: a.top.min(b.top),
+        right: a.right.max(b.right),
+        bottom: a.bottom.max(b.bottom),
+    })?;
+    let centre = |start: i32, length: i32| f64::from(start) + f64::from(length) / 2.0;
+    let copycopy::WindowPlacement { window, desktop } = front;
+    let across = centre(window.x - desktop.x, window.width) / f64::from(desktop.width);
+    let down = centre(window.y - desktop.y, window.height) / f64::from(desktop.height);
+    let x = all.left + across * (all.right - all.left);
+    let y = all.top + down * (all.bottom - all.top);
+    let distance = |monitor: &Edges| {
+        let beside = (monitor.left - x).max(x - monitor.right).max(0.0);
+        let above = (monitor.top - y).max(y - monitor.bottom).max(0.0);
+        beside.hypot(above)
+    };
+    (0..monitors.len()).min_by(|&a, &b| distance(&monitors[a]).total_cmp(&distance(&monitors[b])))
+}
+
+/// Whether `window` is on `monitor`. Where the system does not say which one
+/// it is on, it counts as being there: a window is not moved on a guess.
+fn on_monitor(window: &WebviewWindow, monitor: &tauri::Monitor) -> bool {
+    window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .is_none_or(|current| {
+            current.position() == monitor.position() && current.size() == monitor.size()
+        })
+}
+
+/// Show the popup pinned to the user's chosen corner of `monitor`'s work area
+/// — the monitor the user is working on, else the primary one. A fixed corner
+/// is predictable and never clipped — a calmer fit than chasing the pointer or
+/// the (not-yet-reliable) text selection.
+fn show_popup_in_corner(
+    handle: &tauri::AppHandle,
+    popup: &WebviewWindow,
+    corner: Corner,
+    monitor: Option<tauri::Monitor>,
+) {
+    let monitor = monitor.or_else(|| handle.primary_monitor().ok().flatten());
     let Some(monitor) = monitor else {
         show_on_active_space(popup);
         return;
     };
+    // Where it was before it filled another screen is no place to go back to.
+    if lock(&POPUP_HOME).take().is_some() {
+        sync_popup_float(handle, None);
+    }
 
     // Derive the popup's physical size from its logical size: `outer_size` is
     // unreliable for a window that has not been shown yet (notably on macOS).
@@ -301,20 +512,39 @@ fn show_popup_in_corner(handle: &tauri::AppHandle, popup: &WebviewWindow, corner
     show_on_active_space(popup);
 }
 
-/// Bring the popup to the user. A hidden popup opens fresh at its home corner
-/// (and home shape); a visible one is only raised and re-focused — wherever
-/// the user dragged or resized this PiP-style panel is where it stays, and a
-/// new capture must never yank it back.
-pub(crate) fn summon_popup(handle: &tauri::AppHandle, corner: Corner) {
+/// Bring the popup to the user: to the desktop they are on, and to the screen
+/// they are working on. That is the screen of the window in front as the
+/// trigger was pulled (`front`, copycopy's word for where it was), never the
+/// pointer's, which may rest anywhere; only where nothing says where that
+/// window was — the tray's menu, a window that could not be read — is the
+/// pointer's screen taken.
+///
+/// A hidden popup opens fresh at its home corner (and home shape), and so
+/// does one that is on show on another screen than the trigger's. One that is
+/// on that screen is only raised and re-focused — wherever the user dragged
+/// or resized this PiP-style panel is where it stays, and a new capture must
+/// never yank it back.
+pub(crate) fn summon_popup(
+    handle: &tauri::AppHandle,
+    corner: Corner,
+    front: Option<copycopy::WindowPlacement>,
+) {
     let Some(popup) = handle.get_webview_window("popup") else {
         log::warn!("popup window not found");
         return;
     };
-    if popup.is_visible().unwrap_or(false) {
+    let asked = front.and_then(|front| monitor_of(handle, front));
+    log::debug!(
+        "popup: the window in front was at {front:?}, on {:?}",
+        asked.as_ref().and_then(|monitor| monitor.name())
+    );
+    let there = asked.as_ref().is_none_or(|asked| on_monitor(&popup, asked));
+    if popup.is_visible().unwrap_or(false) && there {
         restore(&popup);
         show_on_active_space(&popup);
     } else {
-        show_popup_in_corner(handle, &popup, corner);
+        let monitor = asked.or_else(|| monitor_at_cursor(handle));
+        show_popup_in_corner(handle, &popup, corner, monitor);
     }
 }
 
@@ -322,7 +552,7 @@ pub(crate) fn summon_popup(handle: &tauri::AppHandle, corner: Corner) {
 /// Lets the user bring back a closed result from the tray menu without
 /// copying again; if it's already visible, this just re-focuses it.
 pub(crate) fn reveal_popup(handle: &tauri::AppHandle) {
-    summon_popup(handle, current_corner(handle));
+    summon_popup(handle, current_corner(handle), None);
 }
 
 /// Open (and focus) the About window. Invoked from the popup's update hint.
@@ -575,5 +805,70 @@ mod tests {
         }
         // The dev server is the app in a dev build only.
         assert_eq!(allowed("http://localhost:1420/"), cfg!(dev));
+    }
+}
+
+#[cfg(test)]
+mod monitor_tests {
+    use super::*;
+    use copycopy::{Rect, WindowPlacement};
+
+    fn rect([x, y, width, height]: [i32; 4]) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// The monitor a window is on, of those that begin at `x`, `y` and are so
+    /// wide and high.
+    fn found(monitors: &[[f64; 4]], window: [i32; 4], desktop: [i32; 4]) -> Option<usize> {
+        let edges: Vec<Edges> = monitors
+            .iter()
+            .map(|&[left, top, width, height]| Edges {
+                left,
+                top,
+                right: left + width,
+                bottom: top + height,
+            })
+            .collect();
+        let front = WindowPlacement {
+            window: rect(window),
+            desktop: rect(desktop),
+        };
+        monitor_index(&edges, front)
+    }
+
+    /// GNOME with a monitor of 3840x2160 at scale 2 and one of 1920x1080 to its
+    /// right, the window on the second: GTK's unit is GNOME's own in the
+    /// logical layout, and half of it in the physical one.
+    #[test]
+    fn the_unit_the_window_comes_in_does_not_matter() {
+        let logical = [[0.0, 0.0, 1920.0, 1080.0], [1920.0, 0.0, 1920.0, 1080.0]];
+        let there = found(&logical, [2400, 270, 960, 540], [0, 0, 3840, 1080]);
+        assert_eq!(there, Some(1));
+        let physical = [[0.0, 0.0, 1920.0, 1080.0], [1920.0, 0.0, 960.0, 540.0]];
+        let there = found(&physical, [4320, 270, 480, 270], [0, 0, 5760, 2160]);
+        assert_eq!(there, Some(1));
+    }
+
+    #[test]
+    fn a_monitor_above_the_main_one_is_found() {
+        let monitors = [[0.0, 0.0, 1800.0, 1169.0], [-66.0, -1200.0, 1920.0, 1200.0]];
+        let there = found(
+            &monitors,
+            [-66, -1170, 1920, 1170],
+            [-66, -1200, 1920, 2369],
+        );
+        assert_eq!(there, Some(1));
+    }
+
+    #[test]
+    fn a_window_whose_centre_is_on_no_monitor_is_on_the_nearest() {
+        let monitors = [[0.0, 0.0, 1920.0, 1080.0], [1920.0, 0.0, 1280.0, 1024.0]];
+        let there = found(&monitors, [2400, 900, 600, 400], [0, 0, 3200, 1080]);
+        assert_eq!(there, Some(1));
     }
 }

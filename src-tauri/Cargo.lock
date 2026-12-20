@@ -795,19 +795,20 @@ dependencies = [
 
 [[package]]
 name = "copycopy"
-version = "0.4.5"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50748e8d47bef0147839a23602df4d51f9119ab0210a7f21b17fcd214b9abf5e"
+checksum = "33d5a23a9e6fb983c78a3771418af76fa9f22835608acc3844d7b8c8987a36c3"
 dependencies = [
  "clipboard-rs",
  "dispatch2",
+ "futures-core",
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "rdev",
  "serde",
  "x-win",
- "zbus 5.19.0",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6635,6 +6636,7 @@ dependencies = [
  "infer",
  "libc",
  "log",
+ "objc2-app-kit",
  "os_info",
  "quick-xml 0.42.0",
  "serde",
@@ -6651,6 +6653,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
  "tauri-plugin-updater",
+ "windows 0.62.2",
  "zip",
 ]
 

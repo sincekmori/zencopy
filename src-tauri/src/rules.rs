@@ -1075,6 +1075,7 @@ mod folder_tests {
             exec_path: String::new(),
             window_title: String::new(),
             url: None,
+            window_placement: None,
             process_id: 0,
             content: copycopy::Captured::Text {
                 text: "copied".to_string(),
