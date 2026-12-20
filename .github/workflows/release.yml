@@ -115,7 +115,7 @@ jobs:
       # Windows ships NSIS only (bundle.targets excludes msi), the recommended
       # updater format for Tauri v2, so latest.json points at NSIS without
       # needing updaterJsonPreferNsis.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -163,10 +163,10 @@ jobs:
   # whole, which no platform job can do.
   #
   # Its platforms: the three jobs each read latest.json, add their entries
-  # and write it back, with nothing to lock it — two writes a second apart
-  # can drop one job's entries without an error. A release missing a
-  # platform stops that platform's updates, so a short manifest fails here
-  # (re-run the platform's job, then this one).
+  # and write it back, and begin again where another job was faster. A
+  # release missing a platform stops that platform's updates, so a short
+  # manifest fails here all the same (re-run the platform's job, then this
+  # one).
   #
   # Its links: tauri-action writes each installer's REST API address
   # (api.github.com/…/releases/assets/<id>), which counts against the 60
