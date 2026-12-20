@@ -44,7 +44,7 @@ import { type Browser, type Locator, type Page, webkit } from "playwright";
 import { heroKeycaps } from "../src/lib/hero-demo.ts";
 import { NEUTRAL_MODIFIER } from "../src/lib/modifier.ts";
 import { extractResult, stripResultTags, wrapResult } from "../src/lib/protocol.ts";
-import { GEMINI_DEFAULT_MODEL, geminiQuickCatalog } from "../src/lib/quickstart.ts";
+import { geminiQuickCatalog } from "../src/lib/quickstart.ts";
 import { POPUP_RESULT_FIXTURES, SCREENSHOT_SCENARIOS } from "../src/lib/screenshot-scenarios.ts";
 import type { ModelCall } from "../src/screenshot/model-call.ts";
 import { type Demo, DEMOS, FRAMES, VIDEO_SCALE } from "./demo-video/demos.ts";
@@ -70,6 +70,9 @@ const HERE = join(import.meta.dirname, "demo-video");
 const FPS = 30;
 const OUTPUT_CRF = "22";
 const TYPING_DELAY_MS = 90;
+/** The model a recording asks: named, not the app's `-latest` default, whose
+ *  model changes with no commit here. */
+const RECORDING_MODEL = "gemini-3.1-flash-lite";
 /** Behind the popup-only demos: a plain light gray (zinc-100), a shade off
  *  the card so its border and shadow read. */
 const BACKDROP = "0xF4F4F5";
@@ -1375,8 +1378,8 @@ async function generateVideos(job: {
   // The catalog: the real key for a recording; a replay's calls never leave
   // the page, so a placeholder — and the model the recording names, so the
   // requests are the recorded ones even after the default moves on.
-  const [provider = "google", model = GEMINI_DEFAULT_MODEL] = (
-    recording?.model ?? `google:${GEMINI_DEFAULT_MODEL}`
+  const [provider = "google", model = RECORDING_MODEL] = (
+    recording?.model ?? `google:${RECORDING_MODEL}`
   ).split(":");
   if (provider !== "google") {
     throw new Error(
@@ -1422,7 +1425,7 @@ async function generateVideos(job: {
       const kept: Recording = {
         locale,
         recorded: new Date().toISOString(),
-        model: session.usage[0]?.model ?? `google:${GEMINI_DEFAULT_MODEL}`,
+        model: session.usage[0]?.model ?? `google:${RECORDING_MODEL}`,
         capture: recordedCapture(capture),
         turns,
         exchanges,

@@ -48,6 +48,8 @@ const READ = { kind: "hold", seconds: 2.5 } as const;
 /** The first demo's closing hold: the summary and its last caption (see
  *  captions.ts) are read together. */
 const READ_CAPTIONED = { kind: "hold", seconds: 3.5 } as const;
+/** The explanation's closing hold: a diagram, and the notes under it. */
+const READ_DIAGRAM = { kind: "hold", seconds: 4 } as const;
 const LOOK = { kind: "hold", seconds: 1 } as const;
 const BEAT = { kind: "hold", seconds: 0.4 } as const;
 
@@ -59,11 +61,12 @@ export const DEMOS: Demo[] = [
     stage: "page",
     steps: [{ kind: "capture" }, { kind: "settled" }, READ_CAPTIONED],
   },
-  // 2 switches to Explain over the same copy; the explanation streams in.
+  // 2 switches to Explain over the same copy; its diagram is drawn as it
+  // streams in, the notes under it.
   {
     name: "explain",
     stage: "popup",
-    steps: [LOOK, { kind: "slot", key: "2" }, { kind: "settled" }, READ],
+    steps: [LOOK, { kind: "slot", key: "2" }, { kind: "settled" }, READ_DIAGRAM],
   },
   // A reply typed under the explanation continues the thread: shorter, please.
   {
