@@ -239,7 +239,7 @@ fn allow_to_front(window: &WebviewWindow) {
 /// is already there).
 ///
 /// Linux moves it to the workspace the user is on: see
-/// `focus_with_server_time`.
+/// `show_with_server_time`.
 ///
 /// Windows moves it to the virtual desktop the user is on: see
 /// `come_to_current_desktop`. Hiding a window and showing it again at once
@@ -267,10 +267,11 @@ pub(crate) fn show_on_active_space(window: &WebviewWindow) {
     window
         .set_visible_on_all_workspaces(true)
         .or_log(&format!("{label}: joining all Spaces for show"));
-    window.show().or_log(&format!("{label}: show"));
     // Focused, so Escape and the popup's number-key slots work right away.
+    // Linux does both at once, ahead of the show below: see there.
     #[cfg(target_os = "linux")]
-    focus_with_server_time(window);
+    show_with_server_time(window);
+    window.show().or_log(&format!("{label}: show"));
     #[cfg(windows)]
     allow_to_front(window);
     #[cfg(not(target_os = "linux"))]
@@ -281,56 +282,67 @@ pub(crate) fn show_on_active_space(window: &WebviewWindow) {
         .or_log(&format!("{label}: pinning to the active Space"));
 }
 
-/// Focus `window` on Linux by presenting it with a *fresh* X server timestamp.
+/// Linux: show `window` with the keyboard, by a *fresh* X server timestamp.
 ///
-/// `set_focus` boils down to `gtk_window_present_with_time(GDK_CURRENT_TIME)`,
-/// and on X11 GTK replaces that 0 with the last input time *this app's* X
-/// connection ever saw — stale or zero for a background agent whose windows
-/// receive no input between triggers. Mutter's focus-stealing prevention
-/// compares it against the active window's (current, the user just pressed
-/// Ctrl+C+C there) time, silently rejects the older one, and only flags
-/// "demands attention": the popup stays visible but keyboard-deaf, so the
-/// number-key slots and Escape work at best for the brief map-time window
-/// before Mutter re-asserts the previous focus. A timestamp read from the X
-/// server *now* always wins that comparison, so the popup reliably gets — and
-/// keeps — keyboard focus.
+/// Mutter's focus-stealing prevention compares the time a window brings with
+/// the active window's — current, the user just pressed Ctrl+C+C there, or
+/// chose from the tray's menu — and gives the keyboard to the later one. The
+/// other is only flagged "demands attention": on the screen, and deaf. The
+/// time GTK would bring by itself is that of the last input *this app's*
+/// windows saw, stale or none for a background agent. One read from the X
+/// server *now* always wins.
 ///
-/// Under a native-Wayland GDK backend (no X window to timestamp) this falls
-/// back to plain `set_focus`. GTK calls must happen on the main thread; the
-/// capture handler runs on a worker, hence the dispatch.
+/// Four steps, in an order that counts:
+///
+/// - The time is written on the window before it is shown: Mutter reads it as
+///   the window appears. GTK writes it only as it realizes a window, which
+///   for one that was on the screen before was long ago.
+/// - The window is let take the keyboard. tao keeps one that is configured
+///   without `focus`, as the popup is, from taking it until it has been drawn
+///   once, and what it is offered before that is lost.
+/// - It is shown here, by GTK, and not by tao's `show`, which only puts that
+///   in a queue: asked for on the main thread, as from the tray's menu, it
+///   would come after the last step.
+/// - It is presented, which asks for the keyboard — but only for a window that
+///   is on the screen: a hidden one GTK shows, and asks for nothing.
+///
+/// Under a native-Wayland GDK backend there is no X window to timestamp, and
+/// the compositor decides by itself. GTK calls must happen on the main thread;
+/// the capture handler runs on a worker, hence the dispatch.
 #[cfg(target_os = "linux")]
-pub(crate) fn focus_with_server_time(window: &WebviewWindow) {
-    let w = window.clone();
+fn show_with_server_time(window: &WebviewWindow) {
+    use gtk::glib::object::Cast;
+    use gtk::glib::translate::ToGlibPtr;
+    use gtk::prelude::{GtkWindowExt, WidgetExt};
+
+    let shown = window.clone();
     window
         .run_on_main_thread(move || {
-            use gtk::glib::object::Cast;
-            use gtk::glib::translate::ToGlibPtr;
-            use gtk::prelude::{GtkWindowExt, WidgetExt};
-
-            let presented = w.gtk_window().ok().and_then(|gtk_window| {
-                if !gtk_window.is_realized() {
-                    // First show may reach here before tao processes `show()`;
-                    // realize so the X window (and thus a server time) exists.
-                    gtk_window.realize();
-                }
-                let x11: gdkx11::X11Window = gtk_window.window()?.downcast().ok()?;
+            let Ok(gtk_window) = shown.gtk_window() else {
+                return;
+            };
+            if !gtk_window.is_realized() {
+                // Never shown yet: its X window is made here, to be timestamped.
+                gtk_window.realize();
+            }
+            let x11 = gtk_window
+                .window()
+                .and_then(|window| window.downcast::<gdkx11::X11Window>().ok());
+            let time = x11.map_or(0, |x11| {
                 // A window left on another workspace comes to this one:
                 // presented where it is, it would take the user back there.
                 x11.move_to_current_desktop();
+                // SAFETY: the X window is there, realized above, and this is the
+                // main thread.
                 let time = unsafe { gdkx11::ffi::gdk_x11_get_server_time(x11.to_glib_none().0) };
-                gtk_window.present_with_time(time);
-                Some(())
+                x11.set_user_time(time);
+                time
             });
-            if presented.is_none() {
-                // Native Wayland (or no GTK window): the plain request is all
-                // there is; Wayland compositors decide focus on their own.
-                w.set_focus().or_log(&format!("{}: focus", w.label()));
-            }
+            gtk_window.set_accept_focus(true);
+            gtk_window.show_all();
+            gtk_window.present_with_time(time);
         })
-        .or_log(&format!(
-            "{label}: dispatching focus",
-            label = window.label()
-        ));
+        .or_log(&format!("{}: dispatching show", window.label()));
 }
 
 /// The monitor the user is working on right now (the one with the cursor).
