@@ -329,6 +329,13 @@ fn show_with_server_time(window: &WebviewWindow) {
                 .window()
                 .and_then(|window| window.downcast::<gdkx11::X11Window>().ok());
             let time = x11.map_or(0, |x11| {
+                if !gtk_window.is_visible() {
+                    // Its place is asked for here as well. GTK leaves out a
+                    // move to the place it asked for last, not knowing that
+                    // the user has moved the window from there since.
+                    let (x, y) = gtk_window.position();
+                    x11.upcast_ref::<gtk::gdk::Window>().move_(x, y);
+                }
                 // A window left on another workspace comes to this one:
                 // presented where it is, it would take the user back there.
                 x11.move_to_current_desktop();
