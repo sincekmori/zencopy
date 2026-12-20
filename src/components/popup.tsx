@@ -169,15 +169,27 @@ function growComposer(element: HTMLTextAreaElement): void {
   element.style.height = `${element.scrollHeight}px`;
 }
 
-/** Glue the body to its bottom edge, announcing the scroll as our own: where
- *  it was sent is left in `target`, for the scroll handler to recognize. */
-function autoScroll(body: HTMLDivElement, target: { current: number | undefined }): void {
+/** Follow what comes in, as far as the beginning of the last turn: its first
+ *  lines are what is read first, and stay in view while the rest is written
+ *  below them. A reader who has gone further down by themselves is followed to
+ *  the bottom edge. The scroll is announced as our own: where the body was
+ *  sent is left in `target`, for the scroll handler to recognize. */
+function autoScroll(
+  body: HTMLDivElement,
+  thread: HTMLDivElement | undefined,
+  target: { current: number | undefined },
+): void {
   const bottom = body.scrollHeight - body.clientHeight;
+  const turn = thread?.lastElementChild;
+  const start = turn
+    ? body.scrollTop + turn.getBoundingClientRect().top - body.getBoundingClientRect().top - 12
+    : bottom;
+  const to = body.scrollTop > start + 1 ? bottom : Math.min(bottom, start);
   // Only a real movement dispatches an event; recording a target without
   // one would mislabel the user's next scroll as ours.
-  if (bottom - body.scrollTop >= 1) {
-    target.current = bottom;
-    body.scrollTop = bottom;
+  if (to - body.scrollTop >= 1) {
+    target.current = to;
+    body.scrollTop = to;
   }
 }
 
@@ -505,9 +517,9 @@ export function Popup(): React.JSX.Element {
   // is exactly how prompts get written.
   const ranDefinition = useRef(new Map<string, string>());
   const bodyRef = useRef<HTMLDivElement>(null);
-  // Whether the view is glued to the streaming output's bottom edge: a user
-  // scrolling up to read leaves it (auto-scroll stops), scrolling back down
-  // re-engages it — the usual AI-chat pattern.
+  // Whether the view follows the streaming output (autoScroll says how far): a
+  // user scrolling up to read leaves it (auto-scroll stops), scrolling down to
+  // the bottom edge re-engages it — the usual AI-chat pattern.
   const pinnedRef = useRef(true);
   // Where our own follow (autoScroll) last scrolled to. Its scroll
   // event dispatches asynchronously, and a burst of streamed content can
@@ -518,6 +530,8 @@ export function Popup(): React.JSX.Element {
   // — and only by its position, so a user scroll coalesced into the same
   // event still reads as the user's and wins.
   const autoScrollTargetRef = useRef<number | undefined>(undefined);
+  // The thread on screen, for autoScroll to find the beginning of its last turn.
+  const threadRef = useRef<HTMLDivElement | undefined>(undefined);
   // The prompt whose reply on screen was seen coming in: what grows in that
   // reply is followed as well.
   const followedRef = useRef<string | undefined>(undefined);
@@ -914,10 +928,9 @@ export function Popup(): React.JSX.Element {
     };
   }, []);
 
-  // Follow the streaming output to the bottom — unless the user scrolled up
-  // to read; scrolling back to the bottom resumes following. The settle also
-  // pins once more: the reply field appears under the finished answer, and
-  // stopping one line above it would hide the way to continue. A finished
+  // Follow the streaming output — unless the user scrolled up to read;
+  // scrolling back to the bottom resumes following. The settle follows once
+  // more, for the icons that appear under the finished answer. A finished
   // result that is switched to was not seen coming in, and stays at its top.
   useEffect(() => {
     const id = payload?.prompt_id;
@@ -925,20 +938,22 @@ export function Popup(): React.JSX.Element {
       result?.phase === "running" || (result !== undefined && followedRef.current === id);
     followedRef.current = followed ? id : undefined;
     if (followed && pinnedRef.current && bodyRef.current) {
-      autoScroll(bodyRef.current, autoScrollTargetRef);
+      autoScroll(bodyRef.current, threadRef.current, autoScrollTargetRef);
     }
   }, [payload?.prompt_id, result]);
   // A reply that was seen coming in is followed in what grows between two of
   // its paints as well, and after the last: a diagram is drawn a moment
   // later, and takes a moment more to its size.
   const followThread = (thread: HTMLDivElement): (() => void) => {
+    threadRef.current = thread;
     const observer = new ResizeObserver(() => {
       if (followedRef.current !== undefined && pinnedRef.current && bodyRef.current) {
-        autoScroll(bodyRef.current, autoScrollTargetRef);
+        autoScroll(bodyRef.current, threadRef.current, autoScrollTargetRef);
       }
     });
     observer.observe(thread);
     return () => {
+      threadRef.current = undefined;
       observer.disconnect();
     };
   };
@@ -1635,7 +1650,13 @@ export function Popup(): React.JSX.Element {
           </div>
         </div>
 
-        <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
+        {/* Its scroll is moved by autoScroll alone: where the webview keeps
+            the text in view in its place by itself (Chromium's does), the
+            diagram that is drawn above it is pushed out of sight. */}
+        <div
+          ref={bodyRef}
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 [overflow-anchor:none]"
+        >
           {body}
         </div>
 

@@ -37,13 +37,20 @@ function greys(grey: { page: string; ink: string; box: string; edge: string; lin
 
 const LIGHT = {
   theme: "default",
-  themeVariables: greys({
-    page: "#ffffff",
-    ink: "#0a0a0a",
-    box: "#f5f5f5",
-    edge: "#a1a1a1",
-    line: "#737373",
-  }),
+  themeVariables: {
+    ...greys({
+      page: "#ffffff",
+      ink: "#0a0a0a",
+      box: "#f5f5f5",
+      edge: "#a1a1a1",
+      line: "#737373",
+    }),
+    // The theme's own colours but for the first, which is the dark theme's: a
+    // line of a chart in its pale one was hardly to be seen on white.
+    xyChart: {
+      plotColorPalette: "#7175cf,#fb923c,#22d3ee,#4ade80,#a78bfa,#f87171,#facc15,#818cf8",
+    },
+  },
 } as const;
 const DARK = {
   theme: "dark",
@@ -64,15 +71,40 @@ mermaid.initialize({
   secure: ["theme", "themeVariables"],
   // Colours every program a saved diagram is opened in can read.
   output: { cssVariables: false },
+  // Drawn close together: the popup is narrow, and a diagram wider than it is
+  // shrunk, letters and all. A label has the room not to leave its last letter
+  // on a line of its own, as Japanese and Chinese ones often did.
+  flowchart: {
+    minNodeWidth: 0,
+    nodeSpacing: 20,
+    rankSpacing: 32,
+    padding: 10,
+    wrappingWidth: 150,
+  },
+  // As wide as the popup, and low enough to stand in it whole.
+  xyChart: { width: 560, height: 270 },
+  quadrantChart: { chartWidth: 560, chartHeight: 270 },
+  gantt: { useWidth: 560 },
 });
 
+/** The beginning of a line that has a letter of a right-to-left script in it. */
+const RIGHT_TO_LEFT = /(<(?:text|tspan)\b[^>]*>)(?=[^<]*[\p{Script=Arabic}\p{Script=Hebrew}])/gu;
+
 /** The SVG as it is shown and saved: its size written out, by which pictures
- *  are laid out, and every line of a label a text of its own — WebKit orders
- *  the letters of an Arabic or a Hebrew label across its lines otherwise. */
-function finished({ svg, width, height }: RenderResult): string {
-  return svg.replace(
+ *  are laid out, and each line of its text read from the side its own language
+ *  is read from. Mermaid lays every line out from the left, where a Hebrew
+ *  question begins with its question mark, and WebKit orders the letters of
+ *  such a label across its lines. To a reader of a right-to-left language a
+ *  line runs from the right even if a foreign name comes first in it: a mark
+ *  that takes no room (U+200F) goes before the name.
+ *  A flowchart's title stands out by an outline in its own colour: bold
+ *  letters would take more room than Mermaid has measured for them. */
+function finished({ svg, width, height }: RenderResult, ink: string): string {
+  const read =
+    document.documentElement.dir === "rtl" ? svg.replaceAll(RIGHT_TO_LEFT, "$1\u200F") : svg;
+  return read.replace(
     /^<svg([^>]*) width="100%"([^>]*) style="[^"]*"([^>]*)>/u,
-    `<svg$1 width="${width}" height="${height}"$2$3><style>tspan{unicode-bidi:isolate}</style>`,
+    `<svg$1 width="${width}" height="${height}"$2$3><style>text,tspan{unicode-bidi:plaintext}.flowchartTitleText{stroke:${ink};stroke-width:.7}</style>`,
   );
 }
 
@@ -82,21 +114,43 @@ async function drawn(source: string): Promise<Drawing> {
     mermaid.render("diagram", source, { config: DARK }),
   ]);
   const { width, height } = light;
-  return { light: finished(light), dark: finished(dark), width, height };
+  return {
+    light: finished(light, LIGHT.themeVariables.titleColor),
+    dark: finished(dark, DARK.themeVariables.titleColor),
+    width,
+    height,
+  };
+}
+
+/** A title above a diagram, in its front matter, before one of the kinds that
+ *  have a title of their own as well. */
+const TITLED =
+  /^(---\n(?:.*\n)*?[ \t]*title:.*\n(?:.*\n)*?---\n)(\s*(?:pie|xychart|quadrant|timeline|gantt|journey)[\s\S]*)$/u;
+
+/** A diagram with one title. A model that writes one above the diagram, where
+ *  the point of it stands, likes to write another one inside, and Mermaid
+ *  shows that one alone. */
+function withOneTitle(source: string): string {
+  const [, above, diagram] = TITLED.exec(source) ?? [];
+  return above && diagram
+    ? above + diagram.replace(/^(\s*pie(?:[ \t]+showData)?)?[ \t]*\btitle[ \t:].*$/mu, "$1")
+    : source;
 }
 
 /** A diagram as it was drawn, a model's slips repaired — or refused. */
 type Repair = DiagramRepair<Drawing>;
 
-async function repairedAnew(source: string): Promise<Repair> {
+async function repairedAnew(given: string): Promise<Repair> {
+  const source = withOneTitle(given);
   const repair = await repairDiagram(source, { mermaid, draw: drawn });
   if (!repair.ok) {
     // The kind of error and no more: its message quotes the diagram, which is
     // made of what was copied.
     const { error } = repair;
     log.warn(`not drawn: ${error instanceof MermaidError ? error.code : "unknown error"}`);
+    return repair;
   }
-  return repair;
+  return source === given ? repair : { ...repair, changed: true };
 }
 
 /** The last repairs, by what was asked for. A diagram is asked for again when
@@ -138,7 +192,9 @@ export function streaming(
 ): ReturnType<typeof streamDiagram<Drawing>> {
   return streamDiagram({
     repair: (source, unfinished) =>
-      unfinished ? repairDiagram(source, { mermaid, draw: drawn, unfinished }) : repaired(source),
+      unfinished
+        ? repairDiagram(withOneTitle(source), { mermaid, draw: drawn, unfinished })
+        : repaired(source),
     // The parts of a drawing are the same in both of its pictures.
     svg: (drawing) => drawing.light,
     show,

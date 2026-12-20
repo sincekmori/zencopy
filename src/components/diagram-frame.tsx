@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils.ts";
 /** The place of a diagram in a reply, and the box it has there. They are kept
  *  apart from diagram.tsx, which brings Mermaid with it: the box is there
  *  before the diagram is. */
-export const DIAGRAM_PLACE = "not-prose my-4";
+export const DIAGRAM_PLACE = "not-prose my-4 first:mt-0";
 export const DIAGRAM_BOX = "flex w-full items-center justify-center rounded-lg border p-5";
 
 /** The box of a diagram that has no drawing yet: Mermaid is still loading,

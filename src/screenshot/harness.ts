@@ -113,7 +113,7 @@ function builtinPrompts(): PromptInfo[] {
 }
 
 function parsePrompt(id: string, raw: string): PromptInfo {
-  const [, front = "", ...rest] = raw.split("---\n");
+  const [, front = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/u.exec(raw) ?? [];
   const fields: Record<string, string> = {};
   let block: string | undefined;
   for (const line of front.split("\n")) {
@@ -121,15 +121,15 @@ function parsePrompt(id: string, raw: string): PromptInfo {
     if (match?.[1] !== undefined && match[2] !== undefined) {
       block = match[2] === "|-" ? match[1] : undefined;
       fields[match[1]] = block === undefined ? match[2] : "";
-    } else if (block !== undefined && line.startsWith("  ")) {
-      fields[block] = `${fields[block]}${fields[block] === "" ? "" : "\n"}${line.trim()}`;
+    } else if (block !== undefined) {
+      fields[block] = `${fields[block]}${fields[block] === "" ? "" : "\n"}${line.slice(2)}`;
     }
   }
   return {
     id,
     label: fields["label"] ?? "",
     instructions: fields["instructions"] ?? "",
-    prompt: rest.join("---\n").trim(),
+    prompt: body.trim(),
     // A pre-installed prompt's role is its id, and a run tries it before
     // `default` (Prompt::role and Prompt::roles in prompts.rs).
     role: id,
