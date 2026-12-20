@@ -34,6 +34,7 @@ import {
   UNSUPPORTED_FILE_PREFIX,
 } from "@/lib/capture.ts";
 import { formatUsd, monthCostUsd } from "@/lib/costs.ts";
+import { directionOf } from "@/lib/direction-of.ts";
 import { usePromptLabel, useLocale, useT } from "@/lib/i18n.tsx";
 import { isImeKey } from "@/lib/ime.ts";
 import { createLogger, errorMessage } from "@/lib/log.ts";
@@ -267,7 +268,10 @@ function Turn({
   return (
     <div className="flex flex-col gap-2">
       {turn.question === undefined ? undefined : (
-        <p className="border-s-2 ps-2 text-xs wrap-break-word whitespace-pre-wrap text-muted-foreground">
+        <p
+          dir={directionOf(turn.question)}
+          className="border-s-2 ps-2 text-xs wrap-break-word whitespace-pre-wrap text-muted-foreground"
+        >
           {turn.question}
         </p>
       )}
@@ -1670,6 +1674,7 @@ export function Popup(): React.JSX.Element {
               <textarea
                 ref={composerRef}
                 rows={1}
+                dir={directionOf(followUpText)}
                 value={followUpText}
                 onChange={(event) => {
                   setFollowUpText(event.target.value);

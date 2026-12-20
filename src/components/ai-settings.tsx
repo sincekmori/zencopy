@@ -401,6 +401,7 @@ export function AiSettings(): React.JSX.Element {
                   }}
                 >
                   <pre
+                    dir="ltr"
                     aria-hidden="true"
                     className="h-full overflow-hidden px-3 py-1.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground"
                   >
@@ -415,6 +416,7 @@ export function AiSettings(): React.JSX.Element {
             return (
               <textarea
                 ref={jsonEditor}
+                dir="ltr"
                 className={cn(FIELD, "block h-56 resize-none font-mono text-xs leading-relaxed")}
                 spellCheck={false}
                 value={advanced}
@@ -442,6 +444,7 @@ export function AiSettings(): React.JSX.Element {
             <Labelled label={t.ai.baseUrl}>
               <input
                 className={FIELD}
+                dir="ltr"
                 value={forms[selected].baseUrl}
                 placeholder="http://localhost:11434/v1"
                 onChange={(event) => {
@@ -454,6 +457,7 @@ export function AiSettings(): React.JSX.Element {
           <Labelled label={t.ai.model}>
             <input
               className={FIELD}
+              dir="ltr"
               value={forms[selected].model}
               placeholder={MODEL_SUGGESTIONS[selected][0]}
               list="model-suggestions"

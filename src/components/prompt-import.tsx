@@ -39,6 +39,7 @@ export function PromptImport({
     <FormDialog open={open} title={t.prompts.import} onClose={close}>
       <p className="text-xs text-muted-foreground">{t.prompts.importHint}</p>
       <textarea
+        dir="ltr"
         className={cn(FIELD, "h-72 resize-none font-mono text-xs leading-relaxed")}
         spellCheck={false}
         placeholder="---"

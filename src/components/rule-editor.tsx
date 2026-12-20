@@ -35,6 +35,7 @@ function PatternField({
     <Labelled label={label}>
       <input
         className={FIELD}
+        dir="ltr"
         placeholder={placeholder}
         value={value}
         onChange={(event) => {

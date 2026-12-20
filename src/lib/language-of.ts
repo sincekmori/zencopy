@@ -10,6 +10,7 @@
 // sample is the prose alone, and a script that belongs to one language
 // settles the question before franc's statistics do.
 import { franc } from "franc-min";
+import { prose } from "./prose.ts";
 
 /** How much of a text franc reads to name its language (its MAX_LENGTH).
  *  The cleaned sample is cut to it, so every rule below judges the same
@@ -21,20 +22,6 @@ const FRANC_TAGS: Record<string, string> = {
   cmn: "zh", // Mandarin
   arb: "ar", // Standard Arabic
 };
-
-/** The prose of a Markdown copy: fenced and inline code, a link's or an
- *  image's address (its text stays), bare addresses and leftover tags are
- *  set aside — none of them is written in the language of the text. */
-function prose(text: string): string {
-  return text
-    .replaceAll(/```[\s\S]*?(?:```|$)/gu, " ")
-    .replaceAll(/`[^`\n]*`/gu, " ")
-    .replaceAll(/\]\([^)]*\)/gu, "]")
-    .replaceAll(/https?:\/\/\S+/gu, " ")
-    .replaceAll(/<[^>\n]+>/gu, " ")
-    .replaceAll(/\s+/gu, " ")
-    .trim();
-}
 
 /**
  * The BCP 47 tag of the language `text` is written in, or "" when nothing

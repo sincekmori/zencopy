@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { DiagramComing } from "@/components/diagram-frame.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Modal } from "@/components/ui/modal.tsx";
+import { directionOf, directionSoFar } from "@/lib/direction-of.ts";
 import { useT } from "@/lib/i18n.tsx";
 import { withFence } from "mermaid-repair";
 
@@ -19,6 +20,24 @@ const Diagram = lazy(async () => {
 // comments) — without it a translated poem or list would collapse into one
 // paragraph.
 const remarkPlugins = [remarkGfm, remarkBreaks];
+
+type Block = NonNullable<ExtraProps["node"]>;
+
+/** Lays a block of a text out in the direction of its own language: that of a
+ *  quoted sentence may be another one. A list is one block, its markers
+ *  standing on one side, and so is a table. */
+function blockDirections() {
+  return (tree: { children: (Block | { type: "text" })[] }, file: { value: unknown }): void => {
+    const text = String(file.value);
+    for (const block of tree.children) {
+      if (block.type === "element") {
+        const { start, end } = block.position ?? {};
+        block.properties["dir"] = directionSoFar(text.slice(start?.offset, end?.offset));
+      }
+    }
+  };
+}
+const rehypePlugins = [blockDirections];
 
 // Context, not a prop drilled through react-markdown's `components` — that
 // map must stay a stable module-level object (see SourceContext below).
@@ -102,11 +121,21 @@ function LinkQuestion({ href, onClose }: { href: string; onClose: () => void }):
 
 /** Tables scroll inside their own strip instead of overflowing the popup —
  *  the typography plugin does this for code blocks but not for tables. */
-function ScrollableTable({ children }: React.ComponentProps<"table">): React.JSX.Element {
+function ScrollableTable({ children, dir }: React.ComponentProps<"table">): React.JSX.Element {
   return (
-    <div className="overflow-x-auto">
+    <div dir={dir} className="overflow-x-auto">
       <table>{children}</table>
     </div>
+  );
+}
+
+/** Code is read from the left in every language, also where it stands in a
+ *  sentence that is not. */
+function Code({ className, children }: React.ComponentProps<"code">): React.JSX.Element {
+  return (
+    <code dir="ltr" className={className}>
+      {children}
+    </code>
   );
 }
 
@@ -177,7 +206,7 @@ function CodeBlock({
   if (written !== undefined && !written.slice(start?.offset, end?.offset).includes("\n")) {
     return undefined; // the first line, which says what it is, is still to come
   }
-  const asWritten = <pre>{children}</pre>;
+  const asWritten = <pre dir="ltr">{children}</pre>;
   const code = node?.children[0];
   if (code?.type !== "element" || String(code.properties["className"]) !== "language-mermaid") {
     return asWritten;
@@ -204,11 +233,13 @@ const components = {
   a: SystemBrowserLink,
   table: ScrollableTable,
   img: GuardedImage,
+  code: Code,
   pre: CodeBlock,
 };
 
 /** Model output, rendered as Markdown (GFM: tables, task lists, strikethrough),
- *  Mermaid diagrams drawn. Raw HTML in the output is never rendered —
+ *  Mermaid diagrams drawn, and laid out the way its language is read, which
+ *  need not be the app's own. Raw HTML in the output is never rendered —
  *  react-markdown ignores it by default. `source` is the copied content the
  *  output answers: the only remote images that load are ones whose address
  *  appears in it — and with `undefined`, none at all, which the source view
@@ -225,13 +256,18 @@ export function Markdown({
 }): React.JSX.Element {
   const [pendingHref, setPendingHref] = useState<string | undefined>(undefined);
   const markdown = withFence(text);
+  const direction = directionSoFar(markdown) ?? (writing ? undefined : directionOf(markdown));
   return (
     <>
-      <div className="prose prose-sm max-w-none wrap-break-word">
+      <div dir={direction} className="prose prose-sm max-w-none wrap-break-word">
         <SourceContext value={source ?? NO_SOURCE}>
           <LinkConfirmContext value={setPendingHref}>
             <WritingContext value={writing ? markdown : undefined}>
-              <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
+              <ReactMarkdown
+                remarkPlugins={remarkPlugins}
+                rehypePlugins={rehypePlugins}
+                components={components}
+              >
                 {markdown}
               </ReactMarkdown>
             </WritingContext>

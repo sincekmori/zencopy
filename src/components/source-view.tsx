@@ -2,6 +2,7 @@ import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import type { Source } from "@/lib/capture.ts";
+import { directionOf } from "@/lib/direction-of.ts";
 import { useT } from "@/lib/i18n.tsx";
 import { cn } from "@/lib/utils.ts";
 
@@ -42,6 +43,12 @@ function copyText(source: Source, text: string | undefined): string {
   }
 }
 
+/** Which way the copy's words are read, whatever the app's own language is.
+ *  A path is code, not prose. */
+function copyDirection(source: Source, text: string | undefined): "ltr" | "rtl" | undefined {
+  return source.kind === "files" ? "ltr" : directionOf(copyText(source, text));
+}
+
 /** Two lines of words: the blank lines and surrounding whitespace a copy from
  *  a page or a mail often opens with would spend the glance on nothing — and
  *  no more than the opening of a copy, which is all two clamped lines can
@@ -76,7 +83,7 @@ function Glance({ source, text }: Props): React.JSX.Element {
     );
   }
   return (
-    <span className={GLANCE_TEXT}>
+    <span dir={copyDirection(source, text)} className={GLANCE_TEXT}>
       {glanceText(copyText(source, text)) || t.source.cannotPreview}
     </span>
   );
@@ -99,7 +106,7 @@ function Reading({ source, text }: Props): React.JSX.Element {
   }
   if (source.kind === "files") {
     return (
-      <ul className="space-y-0.5 text-sm break-all">
+      <ul dir="ltr" className="space-y-0.5 text-sm break-all">
         {source.paths.map((path) => (
           <li key={path}>{path}</li>
         ))}
@@ -109,7 +116,11 @@ function Reading({ source, text }: Props): React.JSX.Element {
   if (source.kind === "rich_text" && source.format === "html" && text) {
     return <Markdown text={text} source={undefined} writing={false} />;
   }
-  return <p className={READ_TEXT}>{copyText(source, text) || t.source.cannotPreview}</p>;
+  return (
+    <p dir={copyDirection(source, text)} className={READ_TEXT}>
+      {copyText(source, text) || t.source.cannotPreview}
+    </p>
+  );
 }
 
 /** The copied content, framed as a quotation so it reads as the input a

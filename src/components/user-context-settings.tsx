@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { FIELD } from "@/components/ui/field.ts";
+import { directionOf } from "@/lib/direction-of.ts";
 import { useT } from "@/lib/i18n.tsx";
 import { createLogger } from "@/lib/log.ts";
 import { getUserContext, setUserContext } from "@/lib/settings.ts";
@@ -137,6 +138,7 @@ export function UserContextSettings(): React.JSX.Element {
           </div>
         ) : undefined}
         <textarea
+          dir={directionOf(text)}
           className={cn(FIELD, "block h-28 resize-none bg-transparent leading-relaxed")}
           value={text}
           onChange={(event) => {
