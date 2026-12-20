@@ -17,7 +17,7 @@ instructions: |-
   - **Target**: 100 orders a month, for the whole year
   - **MoM** (month over month): compared with the month before
 
-  Write in {{ locale | language_name }}.
+  Write all of it, the diagram too, in {{ locale | language_name }}.
 ---
 
 {{ text }}
