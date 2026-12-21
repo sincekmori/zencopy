@@ -2,6 +2,10 @@
 # core.autocrlf=true, which would break oxfmt --check with CRLF conversions).
 * text=auto eol=lf
 
+# cmd.exe expects CRLF. The repository holds the file with them as well, so that
+# it is right however it is downloaded, not only when git checks it out.
+*.cmd -text
+
 # Binary assets — never convert.
 *.png binary
 *.ico binary

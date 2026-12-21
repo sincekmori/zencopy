@@ -941,21 +941,15 @@ mod ts_mirror_tests {
         }
     }
 
-    /// The migration scripts move what the user says of themselves into the
-    /// file the app reads: they name it as Rust does.
+    /// The migration script moves what the user says of themselves into the
+    /// file the app reads: it names it as Rust does.
     #[test]
-    fn the_migration_scripts_name_the_user_s_file_as_the_app_does() {
+    fn the_migration_script_names_the_user_s_file_as_the_app_does() {
         let named = crate::config::USER_CONTEXT_FILE;
-        let scripts = [
-            include_str!("../../scripts/migrate-config.sh"),
-            include_str!("../../scripts/migrate-config.ps1"),
-        ];
-        for script in scripts {
-            assert!(
-                script.contains(&format!("/{named}\"")) || script.contains(&format!("'{named}'")),
-                "a migration script must write {named}"
-            );
-        }
+        assert!(
+            include_str!("../../scripts/migrate-config.cmd").contains(&format!("'{named}'")),
+            "the migration script must write {named}"
+        );
     }
 
     /// Why a capture's prompt did not resolve is said in the words the

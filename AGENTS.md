@@ -84,8 +84,9 @@ In the backend (`src-tauri/`):
   The app knows nothing of what keeps a folder current, and reads a repository with the computer's own `git`: a folder is whatever the system shows as one.
 - **From v0.21.0 on, the app brings a configuration to its own shape by itself.**
   An update installs itself at a start of the app, so nobody is there to run a script after one: a change to what a configuration file holds comes with its migration, run at that start (`migrate_config` in [src-tauri/src/config.rs](src-tauri/src/config.rs)).
-  What a version below 0.21.0 left is not read by the app: for that there are the two migration scripts, which users run by hand, once: [scripts/migrate-config.sh](scripts/migrate-config.sh) (macOS and Linux, around the system's perl) and [scripts/migrate-config.ps1](scripts/migrate-config.ps1) (Windows PowerShell 5.1 — ASCII only, since that one reads a script without a byte-order mark in the system's code page).
-  They write JSON as the app writes it everywhere: two spaces a level, line feeds, and one to end the file.
+  What a version below 0.21.0 left is not read by the app: for that there is [scripts/migrate-config.cmd](scripts/migrate-config.cmd), which a user on Windows runs once, by a double click.
+  It is a batch file around a script for Windows PowerShell 5.1, ASCII only and with CRLF line endings.
+  It writes JSON as the app writes it everywhere: two spaces a level, line feeds, and one to end the file.
 - **The version is package.json's, and nowhere else**: the app, its installers, the update manifest and the site's download links are built from that one number.
   A release is a tag `v<that version>`; the release workflow refuses a tag that says another number.
 - **Publish a release's draft only after its `manifest` job is green**: until that job has rewritten them, the links in `latest.json` count against GitHub's hourly quota for unauthenticated requests.
