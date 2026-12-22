@@ -86,9 +86,10 @@ gdkx11 = "0.19"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Built already as well, for the windows: these make them direct ones, to ask
-# the system which desktop a window is on — a Space on macOS, a virtual desktop
-# on Windows — and, on Windows, to move it there and to the front (windows.rs).
+# Built already as well, for the windows on macOS and for copycopy on Windows:
+# these make them direct ones, to ask the system which desktop a window is on —
+# a Space on macOS, a virtual desktop on Windows — and, on Windows, to move it
+# there and to the front (windows.rs).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",
@@ -97,7 +98,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_System_Com",
   "Win32_UI_Input_KeyboardAndMouse",
