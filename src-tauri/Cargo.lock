@@ -6651,7 +6651,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
  "tauri-plugin-updater",
- "windows 0.62.2",
+ "windows 0.101.0",
  "zip",
 ]
 
