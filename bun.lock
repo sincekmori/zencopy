@@ -10,13 +10,13 @@
         "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
         "@tauri-apps/plugin-log": "^2.10.2",
         "@tauri-apps/plugin-store": "^2.5.1",
-        "ai": "^7.1.15",
-        "ai-sdk-catalog": "^0.14.7",
+        "ai": "^7.1.16",
+        "ai-sdk-catalog": "^0.14.8",
         "ai-sdk-ping": "^0.3.1",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "franc-min": "^6.2.0",
-        "liquidjs": "^10.31.0",
+        "liquidjs": "^10.31.1",
         "lucide-react": "^1.94.0",
         "mermaid": "^13.0.0",
         "mermaid-repair": "^0.2.7",
@@ -58,7 +58,7 @@
   },
   "overrides": {
     "@ai-sdk/provider": "4.0.43",
-    "@ai-sdk/provider-utils": "5.0.96",
+    "@ai-sdk/provider-utils": "5.0.97",
   },
   "packages": {
     "@ai-sdk/anthropic": ["@ai-sdk/anthropic@4.0.125", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-MfGkL2sMb5poZo0ih4/mEGmOL3B6mDG0NsE9RyKaE3CysPRaNs1k3dD3wFOTwGApSKHonM3sLQgBWUSTLriAjw=="],
@@ -67,7 +67,7 @@
 
     "@ai-sdk/deepseek": ["@ai-sdk/deepseek@3.0.102", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-e7H+HTrUqinuVtMkoYtmiSkOyGxOpo6FpeQHkNmKVMzAensliXJLMXJieOBtgGIocOe4BOeVprKRwFSl17WP+Q=="],
 
-    "@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.176", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96", "@vercel/oidc": "6.0.4" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-Z2lARnYzucflgIe3i3GT3XxhKbqgiU/J4u8H0YZujcFEinDbxNYENKBbQZTvUlThDuW5A8VLadaE6K78h2U8Rg=="],
+    "@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.177", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.97", "@vercel/oidc": "6.0.4" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-YAaawxERJ0VmMbvO7uXuRDSK7Eqq2KHprJ4TpHCjOvJmUeO32LbhLGz+751zb/CAbg+ZPic0JFiO1rFXg9kWQw=="],
 
     "@ai-sdk/google": ["@ai-sdk/google@4.0.146", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-h22lj7+8QzFM7HJFYUO1BzrhEWx7CPtKdbVystC/7LNEx9tEiUujo/RI3nXCvDmK+8GPewXUfedJxMcMSJgqmA=="],
 
@@ -83,7 +83,7 @@
 
     "@ai-sdk/provider": ["@ai-sdk/provider@4.0.43", "", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg=="],
 
-    "@ai-sdk/provider-utils": ["@ai-sdk/provider-utils@5.0.96", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@standard-schema/spec": "^1.1.0", "@workflow/serde": "4.1.0", "eventsource-parser": "^3.1.1" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-/Yj9xAWB2n/hC5PGYnQZJwahxo0Q5/oTbyX59AC8bscProOFbJ9flhFHHy0iaY/bWifKSziaeZYeimqn0EY5Rg=="],
+    "@ai-sdk/provider-utils": ["@ai-sdk/provider-utils@5.0.97", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@standard-schema/spec": "^1.1.0", "@workflow/serde": "4.1.0", "eventsource-parser": "^3.1.1" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-SUBX9+v7SZf1M10u0SwppsEMxe9AMlD4pMlWwDrIjO8IMSuZ5z2ka+oEIXPBL4kVkJdjmIofWBcqOaloptkqIQ=="],
 
     "@ai-sdk/xai": ["@ai-sdk/xai@5.0.67", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-sM/nlPWAieB/HECqEPhEY+VTQS0ATXys7Uy4oA6DQi9HLFMtyLQApQLaeKqQZReRWXZiK18geyL+5ERLY9oo5A=="],
 
@@ -747,9 +747,9 @@
 
     "acorn-jsx": ["acorn-jsx@5.3.2", "", { "peerDependencies": { "acorn": "^6.0.0 || ^7.0.0 || ^8.0.0" } }, "sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ=="],
 
-    "ai": ["ai@7.1.15", "", { "dependencies": { "@ai-sdk/gateway": "4.0.176", "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-HLesnufbVRwzNT0BFhS1sZubuep7PKMVPPs0ddCelZsyXExlLLNzMaRWVYYrtyAfJVM0TxwB/iAHklPQy+319A=="],
+    "ai": ["ai@7.1.16", "", { "dependencies": { "@ai-sdk/gateway": "4.0.177", "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.97" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-Ly2pQqRTezyn0zHYhcq6DzSUYjO72fBWf0Bb+N5xk5FG5CfSnFBdgmJzEYudPLeT0G/AgWc6gNBYSK2jFX5Hng=="],
 
-    "ai-sdk-catalog": ["ai-sdk-catalog@0.14.7", "", { "dependencies": { "@ai-sdk/anthropic": "^4.0.115", "@ai-sdk/cohere": "^4.0.91", "@ai-sdk/deepseek": "^3.0.94", "@ai-sdk/google": "^4.0.133", "@ai-sdk/groq": "^4.0.91", "@ai-sdk/mistral": "^4.0.95", "@ai-sdk/openai": "^4.0.130", "@ai-sdk/openai-compatible": "^3.0.100", "@ai-sdk/perplexity": "^5.0.42", "@ai-sdk/provider-utils": "^5.0.88", "@ai-sdk/xai": "^5.0.57", "zod": "^4.6.7" }, "peerDependencies": { "ai": ">=7.0.0" } }, "sha512-KxkGeVtHJ8hW0R+2yRJ9t8RG9BxSO+pN729uwurWc7OSI4ImBzoDyn6KehSEVAhs7vQguYqk0MesRsa2ATQSJA=="],
+    "ai-sdk-catalog": ["ai-sdk-catalog@0.14.8", "", { "dependencies": { "@ai-sdk/anthropic": "^4.0.120", "@ai-sdk/cohere": "^4.0.97", "@ai-sdk/deepseek": "^3.0.98", "@ai-sdk/google": "^4.0.139", "@ai-sdk/groq": "^4.0.95", "@ai-sdk/mistral": "^4.0.99", "@ai-sdk/openai": "^4.0.134", "@ai-sdk/openai-compatible": "^3.0.105", "@ai-sdk/perplexity": "^5.0.47", "@ai-sdk/provider-utils": "^5.0.92", "@ai-sdk/xai": "^5.0.62", "zod": "^4.6.7" }, "peerDependencies": { "ai": ">=7.0.0" } }, "sha512-lWZOBm3eGMoeuw0cjf3N1k/uGORytFgL5xQ+lD9I58/YjVBGeZOXSFt5Y3D0PtrTF6Z4Hch57YKM+W1GLqMOhA=="],
 
     "ai-sdk-ping": ["ai-sdk-ping@0.3.1", "", { "peerDependencies": { "ai": ">=7.0.0" } }, "sha512-/LPu681TRD/lAlKBovql2UI3vVcSJhC5HSmY0jsWqz+yHgEXKhujXFRDaX2p3mNcTMmG2nLXHoV2z62VnLC55Q=="],
 
@@ -965,7 +965,7 @@
 
     "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
 
-    "liquidjs": ["liquidjs@10.31.0", "", { "dependencies": { "commander": "^10.0.0" }, "bin": { "liquid": "bin/liquid.js", "liquidjs": "bin/liquid.js" } }, "sha512-6yfvjC3XjxwKDeT/nrHXNlz2bO62RM+bHtbadf4f3o1nGkCQbBfWKh8rg1WIPfc59Te4BJOpY337GvmfaizeHA=="],
+    "liquidjs": ["liquidjs@10.31.1", "", { "dependencies": { "commander": "^10.0.0" }, "bin": { "liquid": "bin/liquid.js", "liquidjs": "bin/liquid.js" } }, "sha512-JALKucOUATIZIkG17NVL/bVwuzpuWP99JJpjUAwJuzJJJ32oOOV6+VXCDbamdkzWX432ajXnPo3aXl9fAS6Zwg=="],
 
     "locate-path": ["locate-path@6.0.0", "", { "dependencies": { "p-locate": "^5.0.0" } }, "sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw=="],
 

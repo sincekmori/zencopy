@@ -28,13 +28,13 @@
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-store": "^2.5.1",
-    "ai": "^7.1.15",
-    "ai-sdk-catalog": "^0.14.7",
+    "ai": "^7.1.16",
+    "ai-sdk-catalog": "^0.14.8",
     "ai-sdk-ping": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "franc-min": "^6.2.0",
-    "liquidjs": "^10.31.0",
+    "liquidjs": "^10.31.1",
     "lucide-react": "^1.94.0",
     "mermaid": "^13.0.0",
     "mermaid-repair": "^0.2.7",
@@ -74,7 +74,7 @@
   },
   "overrides": {
     "@ai-sdk/provider": "4.0.43",
-    "@ai-sdk/provider-utils": "5.0.96"
+    "@ai-sdk/provider-utils": "5.0.97"
   },
   "packageManager": "bun@1.5.0"
 }
