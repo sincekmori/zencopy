@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button.tsx";
 import { Modal } from "@/components/ui/modal.tsx";
 import { directionOf, directionSoFar } from "@/lib/direction-of.ts";
 import { useT } from "@/lib/i18n.tsx";
-import { withFence } from "mermaid-repair";
 
 // Mermaid comes with it: a reply without a diagram loads neither.
 const Diagram = lazy(async () => {
@@ -255,20 +254,19 @@ export function Markdown({
   writing: boolean;
 }): React.JSX.Element {
   const [pendingHref, setPendingHref] = useState<string | undefined>(undefined);
-  const markdown = withFence(text);
-  const direction = directionSoFar(markdown) ?? (writing ? undefined : directionOf(markdown));
+  const direction = directionSoFar(text) ?? (writing ? undefined : directionOf(text));
   return (
     <>
       <div dir={direction} className="prose prose-sm max-w-none wrap-break-word">
         <SourceContext value={source ?? NO_SOURCE}>
           <LinkConfirmContext value={setPendingHref}>
-            <WritingContext value={writing ? markdown : undefined}>
+            <WritingContext value={writing ? text : undefined}>
               <ReactMarkdown
                 remarkPlugins={remarkPlugins}
                 rehypePlugins={rehypePlugins}
                 components={components}
               >
-                {markdown}
+                {text}
               </ReactMarkdown>
             </WritingContext>
           </LinkConfirmContext>
