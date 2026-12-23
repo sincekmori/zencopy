@@ -28,14 +28,14 @@
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-store": "^2.5.1",
-    "ai": "^7.1.16",
+    "ai": "^7.1.17",
     "ai-sdk-catalog": "^0.14.8",
     "ai-sdk-ping": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "franc-min": "^6.2.0",
     "liquidjs": "^10.31.1",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "mermaid": "^13.0.0",
     "mermaid-repair": "^0.3.0",
     "mermaid-stream": "^0.2.1",
@@ -58,23 +58,23 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint-plugin-import-zod": "^1.2.1",
     "knip": "^6.57.0",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "oxlint-tailwindcss": "^1.17.4",
     "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "tombi": "^1.12.1",
     "tw-animate-css": "^1.5.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   },
   "overrides": {
     "@ai-sdk/provider": "4.0.43",
-    "@ai-sdk/provider-utils": "5.0.97"
+    "@ai-sdk/provider-utils": "5.0.98"
   },
   "packageManager": "bun@1.5.0"
 }
