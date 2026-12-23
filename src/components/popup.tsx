@@ -50,7 +50,7 @@ import {
   warmUp,
 } from "@/lib/llm.ts";
 import { TRIGGER_MODIFIER } from "@/lib/platform.ts";
-import { mendDiagrams } from "@/lib/reply-diagrams.ts";
+import { mendDiagrams, withFence } from "@/lib/reply-diagrams.ts";
 import {
   getCostLimit,
   getQuickPrompts,
@@ -725,9 +725,12 @@ export function Popup(): React.JSX.Element {
       }
       paint = setTimeout(() => {
         paint = undefined;
-        if (owns()) {
-          putResult(promptId, { phase: "running", turns: turnsWith(streamed) });
-        }
+        void (async () => {
+          const shown = await withFence(streamed);
+          if (owns()) {
+            putResult(promptId, { phase: "running", turns: turnsWith(shown) });
+          }
+        })();
       }, STREAM_PAINT_MS);
     };
 
