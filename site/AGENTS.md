@@ -4,6 +4,7 @@ The homepage and the docs (zencopy.app): Astro + Starlight, deployed via Cloudfl
 The repo's notes are in [AGENTS.md](../AGENTS.md); these are the rules of the docs' prose and pictures, which no code states.
 No workflow builds the site, so check a change to it with `bun run --cwd site build`: the links validator runs only there.
 What the Worker does — the redirect at `/`, a page as Markdown — is not in `astro dev`: check it on the built site with `bun run --cwd site/worker preview` (`curl -H 'Accept: text/markdown' localhost:4173/ja/getting-started/`).
+Start the dev server in the background, or the shell never comes back: `bun run --cwd site astro dev --background`; `astro dev status`, `logs` and `stop` go the same way.
 
 ## Writing and translating the docs
 
@@ -23,19 +24,9 @@ What the Worker does — the redirect at `/`, a page as Markdown — is not in `
   Code font is for text the reader types and for literal values, never for a label: to a non-engineer a monospace box says "type this".
   A translation keeps the roles and picks its own marks (English sets labels in bold).
   An icon the reader is to find on the screen is drawn, not named — `右上にある <Icon name="settings" /> を押すと` — so the reader matches a picture rather than a word like 歯車.
-- **Heading anchors are locale-invariant**: every translated heading carries the English page's slug explicitly (`## 見出し {#english-slug}`), so section links are identical in all 19 locales and translators copy them verbatim.
+- **Heading anchors are locale-invariant**: every translated heading carries the English page's slug explicitly (`## 見出し {#english-slug}`), so section links are identical in every locale and translators copy them verbatim.
   English itself keeps auto-generated slugs — renaming an English heading is supposed to ripple, and `starlight-links-validator` fails the site build at every stale anchor until the translations and links catch up.
 - **A capture of another company's screen is unaltered**: resizing is the only edit allowed — no cropping, no annotation — so any "press here" goes into the prose.
   Microsoft's are credited with its own sentence, which `<MicrosoftScreenshot />` carries under each capture.
   The captures need no retake per release (the text beside the installer's says the version shown may be older); retake the AI Studio ones, in every language AI Studio offers, when its screens change.
 - Every picture and video of the docs is light theme only.
-
-## Development
-
-When starting the dev server, use background mode:
-
-```
-astro dev --background
-```
-
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.

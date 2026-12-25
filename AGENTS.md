@@ -1,9 +1,8 @@
 # ZenCopy Agent Guide
 
 Notes for coding agents (Copilot, Claude Code, Cursor, …) working in this repo.
-Humans are welcome to read it too.
 
-ZenCopy is a Tauri v2 desktop agent for Windows, macOS, and Linux: a React 19 + Vite 8 frontend and a Rust backend.
+ZenCopy is a Tauri desktop agent for Windows, macOS, and Linux: a React frontend and a Rust backend.
 The global trigger (Ctrl/Cmd + C + C) runs an AI prompt on whatever was copied and shows the result in a small popup.
 See [README.md](README.md) for the product overview.
 
@@ -15,7 +14,7 @@ An `AGENTS.md` has a `CLAUDE.md` beside it that says `@AGENTS.md` and nothing mo
 ## Checks (mirror CI)
 
 Run everything relevant to your change before committing; [.github/workflows/ci.yml](.github/workflows/ci.yml) is the exact recipe.
-Windows- and Linux-side compilation is CI's job: the Rust code here is only ever compiled for macOS locally.
+CI runs it on macOS, Windows and Ubuntu 22.04, while locally the Rust code is compiled for the one system you are on: what stands behind another system's `cfg` is first compiled by CI.
 
 - `bun install`, and `bun install --cwd site` once — the site is a workspace of its own, which `lint` and `lint:dead` need installed
 - `bun run lint` — oxlint (a warning fails the run), the React Compiler check, then the site's eslint and `astro check`
@@ -56,8 +55,10 @@ In the frontend (`src/`):
   Write around it: compute the value before the `try`, or move the procedure into a module-level function that reports how it ended and let the component act on that (`runPrompt` in [src/components/popup.tsx](src/components/popup.tsx), `editCatalog` in [src/lib/catalog-file.ts](src/lib/catalog-file.ts)).
 - **Babel stays on the 7 line** (`@babel/core` in package.json): the compiler is built against Babel 7's AST, and under Babel 8 it skips every component whose destructured props carry a default — [react/react#36868](https://github.com/react/react/issues/36868).
   Lift the pin, and Dependabot's ignore for it, when a compiler release supports Babel 8; the check above says whether one does.
-- **Every user-visible string is a message** in [src/lib/messages/](src/lib/messages/), read through `useT()`: none is hard-coded into a component, and changing a `Messages` key means updating all 19 locale files in the same commit — the build fails otherwise, by design.
+- **Every user-visible string is a message** in [src/lib/messages/](src/lib/messages/), read through `useT()`: none is hard-coded into a component, and changing a `Messages` key means updating every locale file in the same commit — the build fails otherwise, by design.
   What a message spells out itself (`.md`, a version with its `v`) goes through `isolate()` by hand, so that it keeps its place in a right-to-left sentence; a message's arguments are set apart by the loader.
+- **A field that shows text which is not the app's own** — a copy, a reply, what the user typed — takes `dir={directionOf(text)}` ([src/lib/direction-of.ts](src/lib/direction-of.ts)), and code, an address or a pattern takes `dir="ltr"`.
+  Nothing checks this: only a look at a right-to-left interface (Arabic, Persian, Hebrew) shows the field that forgot.
 - **Log through the scoped logger** — `createLogger("scope")` in [src/lib/log.ts](src/lib/log.ts) — never `console.*` or `@tauri-apps/plugin-log` directly: the logger is what redacts secrets and copied content.
 
 In the backend (`src-tauri/`):
@@ -90,6 +91,8 @@ In the backend (`src-tauri/`):
 - **The version is package.json's, and nowhere else**: the app, its installers, the update manifest and the site's download links are built from that one number.
   A release is a tag `v<that version>`; the release workflow refuses a tag that says another number.
 - **Publish a release's draft only after its `manifest` job is green**: until that job has rewritten them, the links in `latest.json` count against GitHub's hourly quota for unauthenticated requests.
+- **A dependency's version is a day old before it goes in**, our own libraries excepted: [bunfig.toml](bunfig.toml) and [.github/dependabot.yml](.github/dependabot.yml) name them, in lists that match.
+  Dependabot waits that day by its cooldown, and bun where the machine's own bunfig sets `minimumReleaseAge`; nothing makes cargo wait, so a crate's date is looked up on crates.io before a `cargo update`.
 - **The workflows pin every action to a commit** (the comment beside each names the version; Dependabot proposes the bumps), and CI installs the Bun that package.json's `packageManager` names.
   The one pin Dependabot leaves alone is dtolnay/rust-toolchain's: it is a commit of that action's master branch, which has no releases for the one-day cooldown to count from, so it is moved by hand, to a commit a day old.
 - **The brand mark is drawn once, in [src/lib/brand.ts](src/lib/brand.ts)**, and no icon or logo file is committed: everything that shows the mark is rendered from that module when it is built.
@@ -100,9 +103,10 @@ In the backend (`src-tauri/`):
 The compiler and the tests ask for part of it: the messages file with its `LOCALES` and `LOADERS` entries, the `Locale` variant with its tray labels ([src-tauri/src/tray.rs](src-tauri/src/tray.rs)), the Automation sentence (`src-tauri/infoplist/<code>.lproj/InfoPlist.strings`), and the language's forms ([src/lib/language-forms.ts](src/lib/language-forms.ts)).
 Nothing asks for the rest:
 
+- for a right-to-left language, its code in `RTL_LOCALES` ([src/lib/messages/index.ts](src/lib/messages/index.ts))
 - a `POPUP_RESULT_FIXTURES` entry in [src/lib/screenshot-scenarios.ts](src/lib/screenshot-scenarios.ts) — the strings the screenshots show and the demo session types
 - the demo videos' captions ([scripts/demo-video/captions.ts](scripts/demo-video/captions.ts)) and the overview figure's labels ([site/src/lib/overview-diagram.ts](site/src/lib/overview-diagram.ts))
-- a `LANDING_LOCALES` entry and its copy in [site/src/components/landing-copy.ts](site/src/components/landing-copy.ts)
+- a `LANDING_LOCALES` entry and its copy in [site/src/components/landing-copy.ts](site/src/components/landing-copy.ts), and each sidebar label's `translations` in [site/astro.config.mjs](site/astro.config.mjs)
 - the docs under `site/src/content/docs/<code>/`
 - then `bun run screenshot --locale <code>` and `bun run demo-video --record --locale <code>` for its screenshots and videos
 
