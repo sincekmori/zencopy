@@ -10,6 +10,7 @@
     "core:window:allow-start-resize-dragging",
     "core:webview:allow-set-webview-zoom",
     "store:default",
+    "ai-sdk-catalog:default",
     "log:default",
     "clipboard-manager:allow-write-text",
     "autostart:allow-enable",

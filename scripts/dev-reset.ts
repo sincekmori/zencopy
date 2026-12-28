@@ -5,7 +5,9 @@
 //
 // Removes, wholesale (directories, not file lists, so the reset stays complete
 // as future versions add files):
-//   - the config dir (ai-sdk-catalog.json with API keys, prompts/ with zencopy.json)
+//   - the config dir (ai-sdk-catalog.json, prompts/ with zencopy.json)
+//   - the API keys of the AI settings, which no directory holds: they are in the
+//     system keychain, under the app's identifier
 //   - the data dir (settings.json store), the copies of added repositories, webview storage, and caches
 //   - the log dir
 //   - the autostart artifact (LaunchAgent plist / autostart .desktop / registry Run values)
@@ -39,7 +41,8 @@ function run(command: string, args: string[]): { ok: boolean; stdout: string } {
   return { ok: result.status === 0, stdout: result.stdout ?? "" };
 }
 
-/** One thing the reset deletes: a path, or a Windows registry value. */
+/** One thing the reset deletes: a path, a Windows registry value, or the
+ *  keys in the system keychain. */
 interface Target {
   label: string;
   exists: () => boolean;
@@ -68,11 +71,42 @@ function registryValueTarget(key: string, value: string): Target {
   };
 }
 
+/** The names Credential Manager knows this app's keys by: each is
+ *  `<name>.<identifier>`, shown in `cmdkey /list` after `target=`. (A name
+ *  another app made that only ends the same way would be taken for ours:
+ *  no app has such an identifier.) */
+function windowsKeyTargets(): string[] {
+  return run("cmdkey", ["/list"])
+    .stdout.split(/\r?\n/u)
+    .flatMap((line) => {
+      const at = line.indexOf("target=");
+      const target = at === -1 ? "" : line.slice(at + "target=".length).trim();
+      return target.endsWith(`.${IDENTIFIER}`) ? [target] : [];
+    });
+}
+
+/** The API keys of the AI settings: entries of the system keychain under the
+ *  app's identifier (tauri-plugin-ai-sdk-catalog puts them there), found and
+ *  removed with the system's own tool for it. */
+function keychainTarget(exists: () => boolean, remove: () => void): Target {
+  return { label: `keychain: the API keys kept under ${IDENTIFIER}`, exists, remove };
+}
+
 function targetsFor(platform: NodeJS.Platform): Target[] {
   switch (platform) {
     case "darwin": {
       const library = join(home, "Library");
       return [
+        keychainTarget(
+          () => run("security", ["find-generic-password", "-s", IDENTIFIER]).ok,
+          () => {
+            // One entry goes with each call, which fails once none is left.
+            let left = 1000;
+            while (left > 0 && run("security", ["delete-generic-password", "-s", IDENTIFIER]).ok) {
+              left -= 1;
+            }
+          },
+        ),
         pathTarget(join(library, "Application Support", IDENTIFIER)), // config + data + settings store + stats
         pathTarget(join(library, "Logs", IDENTIFIER)),
         pathTarget(join(library, "Caches", IDENTIFIER)),
@@ -86,6 +120,14 @@ function targetsFor(platform: NodeJS.Platform): Target[] {
       const data = xdgDir("XDG_DATA_HOME", ".local", "share");
       const cache = xdgDir("XDG_CACHE_HOME", ".cache");
       return [
+        // No secret-tool, or no Secret Service running: nothing is found, and
+        // the keys are then in keys.json, which goes with the config dir.
+        keychainTarget(
+          () => run("secret-tool", ["search", "--all", "service", IDENTIFIER]).stdout.trim() !== "",
+          () => {
+            run("secret-tool", ["clear", "service", IDENTIFIER]);
+          },
+        ),
         pathTarget(join(config, IDENTIFIER)), // config (catalog, rules, prompts/)
         pathTarget(join(data, IDENTIFIER)), // data dir (settings store, stats/, logs/, webview data)
         pathTarget(join(cache, IDENTIFIER)),
@@ -100,6 +142,14 @@ function targetsFor(platform: NodeJS.Platform): Target[] {
       const roaming = process.env["APPDATA"] ?? join(home, "AppData", "Roaming");
       const local = process.env["LOCALAPPDATA"] ?? join(home, "AppData", "Local");
       return [
+        keychainTarget(
+          () => windowsKeyTargets().length > 0,
+          () => {
+            for (const target of windowsKeyTargets()) {
+              run("cmdkey", [`/delete:${target}`]);
+            }
+          },
+        ),
         pathTarget(join(roaming, IDENTIFIER)),
         pathTarget(join(local, IDENTIFIER)),
         ...WINDOWS_RUN_KEYS.map((key) => registryValueTarget(key, PRODUCT)),

@@ -143,10 +143,7 @@ export const id: Messages = {
   },
   welcome: {
     title: "Selamat datang di ZenCopy",
-    start: "Mulai dengan kunci ini",
-    keyLabel: "Kunci API Gemini",
-    keyHint: "Kunci API Gemini gratis adalah jalan tercepat — dapatkan di",
-    otherSetup: "Siapkan dengan cara lain",
+    start: "Mulai",
   },
   trigger: {
     awaitingLogin:
@@ -257,27 +254,9 @@ export const id: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "Penyedia dan model yang dipakai prompt.",
     disclosure:
       "Apa pun yang kamu salin dikirim langsung ke penyedia yang kamu atur — ZenCopy tidak punya server perantara maupun telemetri. Pemakaian API dan biayanya jadi tanggunganmu, dan keluaran AI bisa salah.",
-    provider: "Penyedia",
-    providerCompatible: "Kompatibel OpenAI",
-    baseUrl: "URL dasar",
-    model: "Model",
-    apiKey: "Kunci API",
-    apiKeyHint: "Disimpan secara lokal di perangkat ini.",
-    revealKeys: "Tampilkan kunci API",
-    freeKeyLink: "Dapatkan kunci API gratis (Google AI Studio)",
-    test: "Uji",
-    testOk: "Terhubung",
-    testUnreachable: "Koneksi gagal. Periksa nama model, kunci API, URL dasar, dan jaringan.",
-    advancedHint:
-      "Tulis konfigurasi secara langsung — untuk gateway perusahaan, beberapa penyedia sekaligus, atau model per prompt.",
-    examplesLink: "Lihat contoh konfigurasi",
-    invalidJson: "JSON tidak valid.",
-    invalidSchema: "JSON benar, tetapi bukan konfigurasi yang valid. Detailnya ada di log.",
-    saveFailed: "Gagal menyimpan. Lihat log untuk detailnya.",
-    invalidConfig: "ai-sdk-catalog.json kamu tidak valid. Perbaiki di Pengaturan (AI → JSON).",
+    invalidConfig: "ai-sdk-catalog.json kamu tidak valid. Perbaiki di Pengaturan (AI).",
     notConfigured: "Atur penyedia AI kamu di Pengaturan untuk memulai.",
   },
 };

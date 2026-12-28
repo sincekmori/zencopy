@@ -8,6 +8,8 @@ import CopyTwice from "../../../components/CopyTwice.astro";
 このページは、設定ファイルをテキストエディタで直接書く人のためのものです（設定画面の AI タブで「JSON」を選ぶと出る「設定例を見る」も、ここに来ます）。
 画面の設定だけで足りる人には要りません。
 
+{/* 要修正: AI タブのリンクは「設定例」という名前になり、このページではなく ai-sdk-catalog のドキュメントの「設定ファイル」のページ（https://sincekmori.github.io/ai-sdk-utils/ja/catalog/configuration/。日本語以外の表示では英語のページ）を開くようになった。場所は AI タブの最後の行の「JSON で編集」の隣で、オンでもオフでもいつも出ている。上の括弧書きを直す。 */}
+
 ## 設定ファイルの場所 {#config-files-for-power-users}
 
 ZenCopy は、ユーザーごとのアプリ設定ディレクトリにあるファイルを読みます。
@@ -39,6 +41,8 @@ ZenCopy は、ユーザーごとのアプリ設定ディレクトリにあるフ
 `rules.json` があれば既定と合成されず丸ごと置き換わり（kind の行を省くと、その種類はプロンプトを選ぶまで何も送られません）、`prompts/` は追加専用です（組み込みと同じ id を名乗るファイルは無視されます）。
 
 ## ai-sdk-catalog.json {#ai-sdk-catalogjson}
+
+{/* 要修正: ai-sdk-catalog 0.15 で形式が変わった。providers と models は配列ではなく名前をキーにした表になり、この節の JSON の例はすべて書き直しが要る（形は https://github.com/sincekmori/ai-sdk-utils/tree/main/packages/catalog#readme ）。API キーはファイルに書かず、"apiKey": "{env:GOOGLE_API_KEY}" のように名前だけを書き、値は OS のキーチェーンに入る（同じ名前の環境変数があれば、そちらが優先）。編集は次の実行から効く（再起動は要らない）ので、上の表の行と、その下の説明も直す。以前の形式のファイルは、更新後の最初の起動で自動的に書き換わる。使える vendor は google / openai / anthropic の 3 つだけ。 */}
 
 設定画面の AI タブ（JSON を含む）が読み書きしているのは、このファイルです。
 `providers` に接続先と API キーを、`roles` に role 名からモデルへの対応を書きます。
@@ -112,7 +116,7 @@ Ollama を入れてモデルを 1 つダウンロードしたら、設定画面�
 - **ベース URL**：`http://localhost:11434/v1`
 - **デフォルトモデル**：Ollama でダウンロードしたモデル名（例: `gemma4:e4b`）
 
-{/* 要修正: 上の箇条書きの「デフォルトモデル」は、画面の欄の名前が「モデル」に変わったので直す。 */}
+{/* 要修正: 「OpenAI 互換」の選択肢はなくなった。「プロバイダー」で OpenAI を選び、名前と Base URL を書き換える（API キーは空でよい）。上の箇条書きと手順を直す。 */}
 
 「接続できませんでした。…」と出たら、この 2 つの綴りを確かめます。
 

@@ -56,8 +56,8 @@ pub(crate) struct Prompt {
     pub(crate) home: Option<Home>,
 }
 
-/// The catalog role every config maps (REQUIRED_ROLES in src/lib/llm.ts,
-/// pinned by a ts_mirror test in lib.rs).
+/// The catalog role every config maps (DEFAULT_ROLE in src/lib/llm.ts, pinned
+/// by a ts_mirror test in lib.rs).
 pub(crate) const DEFAULT_ROLE: &str = "default";
 
 impl Prompt {

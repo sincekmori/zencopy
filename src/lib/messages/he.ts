@@ -139,10 +139,7 @@ export const he: Messages = {
   },
   welcome: {
     title: "ברוכים הבאים ל‑ZenCopy",
-    start: "התחלה עם המפתח הזה",
-    keyLabel: "מפתח API של Gemini",
-    keyHint: "מפתח API חינמי של Gemini הוא הדרך המהירה ביותר — משיגים אותו ב‑",
-    otherSetup: "הגדרה בדרך אחרת",
+    start: "התחלה",
   },
   trigger: {
     awaitingLogin:
@@ -250,26 +247,9 @@ export const he: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "הספק והמודל שבהם משתמשים הפרומפטים.",
     disclosure:
       "כל מה שאתם מעתיקים נשלח ישירות לספק שהגדרתם — ל‑ZenCopy אין שרת מתווך ואין טלמטריה. השימוש ב‑API ועלויותיו עליכם, ופלט ה‑AI עלול להיות שגוי.",
-    provider: "ספק",
-    providerCompatible: "תואם OpenAI",
-    baseUrl: "כתובת בסיס",
-    model: "מודל",
-    apiKey: "מפתח API",
-    apiKeyHint: "נשמר מקומית במכשיר הזה.",
-    revealKeys: "הצגת מפתחות API",
-    freeKeyLink: "השגת מפתח API חינמי (Google AI Studio)",
-    test: "בדיקה",
-    testOk: "מחובר",
-    testUnreachable: "החיבור נכשל. בדקו את שם המודל, מפתח ה‑API, כתובת הבסיס והרשת.",
-    advancedHint: "כתבו את התצורה ישירות — לשער ארגוני, לכמה ספקים בו־זמנית או למודל לכל פרומפט.",
-    examplesLink: "דוגמאות הגדרה",
-    invalidJson: "‏JSON לא תקין.",
-    invalidSchema: "‏JSON תקין, אבל זו לא הגדרה תקפה. הפרטים ביומן.",
-    saveFailed: "השמירה נכשלה. הפרטים ביומן.",
-    invalidConfig: `קובץ ai-sdk-catalog.json שלכם לא תקין. תקנו אותו בהגדרות (${isolate("AI")} ← ${isolate("JSON")}).`,
+    invalidConfig: `קובץ ai-sdk-catalog.json שלכם לא תקין. תקנו אותו בהגדרות (${isolate("AI")}).`,
     notConfigured: "כדי להתחיל, הגדירו ספק AI בהגדרות.",
   },
 };

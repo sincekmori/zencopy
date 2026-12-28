@@ -1,4 +1,4 @@
-//! Config-dir plumbing: paths, the AI catalog file, and full reset.
+//! Config-dir plumbing: paths, where the AI catalog file is, and full reset.
 
 use crate::OrLog;
 use std::path::Path;
@@ -81,11 +81,6 @@ pub(crate) fn write_file(path: &Path, content: &str) -> Result<(), String> {
     std::fs::write(path, content).map_err(|e| e.to_string())
 }
 
-/// The catalog config file, named after the schema that defines it
-/// (ai-sdk-catalog). Never bundled/seeded — created by the user via the
-/// settings UI in the per-user app config dir.
-pub(crate) const CATALOG_FILE: &str = "ai-sdk-catalog.json";
-
 /// The version stamp: one line in `<config dir>/version` recording the app
 /// version that last ran against this directory.
 const VERSION_FILE: &str = "version";
@@ -129,18 +124,24 @@ fn migrate_config_dir(dir: &std::path::Path, current: &str) -> bool {
     previous.is_none()
 }
 
-/// Path to the user's catalog config.
+/// Path to the user's catalog config, named after the schema that defines it
+/// (ai-sdk-catalog). Never bundled/seeded — created by the user via the
+/// settings UI in the per-user app config dir. Reading and writing it is the
+/// settings plugin's (tauri-plugin-ai-sdk-catalog), which is where the name
+/// is from; the keys it names are in the system keychain, not in the file.
 pub(crate) fn catalog_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    config_base(app).map(|dir| dir.join(CATALOG_FILE))
+    config_base(app).map(|dir| dir.join(tauri_plugin_ai_sdk_catalog::CONFIG_FILE))
 }
 
 /// Factory reset: delete the directories ZenCopy owns wholesale — the config
-/// dir (catalog with keys, rules, custom prompts) and the data dir (the
-/// settings store and the usage statistics), which are the same directory on
-/// macOS — the just-installed state the Reset button promises. Whole directories,
-/// not a file list, so the reset stays complete as future versions add or
-/// rename files. The log dir is deliberately spared, also where it sits inside
-/// the data dir (Linux): a reset should still be diagnosable afterwards.
+/// dir (catalog, rules, custom prompts) and the data dir (the settings store
+/// and the usage statistics), which are the same directory on macOS — and
+/// forget the API keys, which no directory holds: they are in the system
+/// keychain. The just-installed state the Reset button promises. Whole
+/// directories, not a file list, so the reset stays complete as future
+/// versions add or rename files. The log dir is deliberately spared, also
+/// where it sits inside the data dir (Linux): a reset should still be
+/// diagnosable afterwards.
 /// The copies of added repositories go too. They lie in the data dir, except
 /// on Windows, where they are in the local one beside the logs and the
 /// webview's own profile — which is in use, so there the copies are named.
@@ -150,8 +151,24 @@ pub(crate) fn catalog_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf>
 /// settings store would flush its in-memory values right back over the
 /// deleted file on exit. Reloading gets the same clean slate in dev and
 /// release alike.
+///
+/// The window that asked reloads itself, once it has the answer: a page that
+/// is reloaded under its own call never hears it, and Tauri's IPC then sends
+/// the call again by its other channel — the reset would run twice.
+///
+/// The keys are forgotten off the runtime: a keychain that is locked asks the
+/// user to unlock it, and waits for the answer. They go first, so that a
+/// keychain that refuses leaves everything as it was rather than a reset that
+/// kept the keys.
 #[tauri::command]
-pub(crate) fn reset_all_settings(app: tauri::AppHandle) -> Result<(), String> {
+pub(crate) async fn reset_all_settings(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
+    let handle = app.clone();
+    crate::off_runtime(move || tauri_plugin_ai_sdk_catalog::forget_keys(&handle))
+        .await?
+        .map_err(|error| error.to_string())?;
     // Empty the live store BEFORE deleting its file, and close the resource
     // so the next `load()` in a reloaded window rereads from disk (defaults)
     // instead of getting this cached instance back. The explicit save() after
@@ -178,10 +195,12 @@ pub(crate) fn reset_all_settings(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(copies) = crate::repositories::copies(&app) {
         remove_dir_sparing(&copies, None)?;
     }
-    for (_, window) in app.webview_windows() {
-        window
-            .eval("window.location.reload()")
-            .or_log("reload a window after reset");
+    for (label, other) in app.webview_windows() {
+        if label != window.label() {
+            other
+                .eval("window.location.reload()")
+                .or_log("reload a window after reset");
+        }
     }
     log::info!("factory reset: all local data deleted");
     Ok(())
@@ -216,25 +235,6 @@ pub(crate) fn remove_dir_sparing(dir: &Path, spared: Option<&Path>) -> Result<()
         }
     }
     Ok(())
-}
-
-/// Raw catalog JSON text for the settings editor ("" when none exists yet).
-#[tauri::command]
-pub(crate) fn read_catalog(app: tauri::AppHandle) -> Result<String, String> {
-    let Some(path) = catalog_path(&app) else {
-        return Ok(String::new());
-    };
-    if !path.exists() {
-        return Ok(String::new());
-    }
-    std::fs::read_to_string(&path).map_err(|e| e.to_string())
-}
-
-/// Write the catalog JSON (validated as JSON first). Written locally only.
-#[tauri::command]
-pub(crate) fn write_catalog(app: tauri::AppHandle, json: String) -> Result<(), String> {
-    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
-    write_file(&config_dir(&app)?.join(CATALOG_FILE), &json)
 }
 
 /// What the user says of themselves — "About you" in the settings window —

@@ -1,3 +1,4 @@
+import type { Seed } from "ai-sdk-catalog-settings";
 import type { ModelCall } from "./model-call.ts";
 
 /** The harness's driver global, `globalThis.__zencopyHarness` — the channel
@@ -6,8 +7,10 @@ import type { ModelCall } from "./model-call.ts";
  *  page's scripts run and reads the `Out` ones off the page; harness.ts is
  *  the other end of each. One shape, so neither side can misname a field. */
 export interface HarnessGlobal {
-  /** In: the catalog `read_catalog` returns (object or JSON text). */
-  catalog?: unknown;
+  /** In: the app's AI settings, as the settings plugin holds them — the
+   *  config file's text, and the keys it names (in the app: the system
+   *  keychain). Left out, nothing is set up. */
+  catalog?: Seed;
   /** In: the app's state for the shot — settings.json's keys (popupCorner,
    *  theme, textSize, devMode, …) and `autostart`; a key left out keeps the
    *  store mock's default, so a plain shot shows the app as installed. */

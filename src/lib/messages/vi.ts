@@ -143,10 +143,7 @@ export const vi: Messages = {
   },
   welcome: {
     title: "Chào mừng đến với ZenCopy",
-    start: "Bắt đầu với khóa này",
-    keyLabel: "Khóa API Gemini",
-    keyHint: "Khóa API Gemini miễn phí là cách nhanh nhất — lấy tại",
-    otherSetup: "Thiết lập theo cách khác",
+    start: "Bắt đầu",
   },
   trigger: {
     awaitingLogin:
@@ -256,27 +253,9 @@ export const vi: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "Nhà cung cấp và mô hình dùng cho các prompt.",
     disclosure:
       "Những gì bạn sao chép được gửi thẳng đến nhà cung cấp bạn cấu hình — ZenCopy không có máy chủ trung gian, không thu thập dữ liệu. Chi phí API do bạn chịu, và đầu ra của AI có thể sai.",
-    provider: "Nhà cung cấp",
-    providerCompatible: "Tương thích OpenAI",
-    baseUrl: "URL gốc",
-    model: "Mô hình",
-    apiKey: "Khóa API",
-    apiKeyHint: "Được lưu cục bộ trên thiết bị này.",
-    revealKeys: "Hiện khóa API",
-    freeKeyLink: "Lấy khóa API miễn phí (Google AI Studio)",
-    test: "Kiểm tra",
-    testOk: "Đã kết nối",
-    testUnreachable: "Kết nối thất bại. Kiểm tra tên mô hình, khóa API, URL gốc và mạng.",
-    advancedHint:
-      "Viết cấu hình trực tiếp — cho gateway công ty, dùng nhiều nhà cung cấp cùng lúc, hoặc mỗi prompt một mô hình.",
-    examplesLink: "Xem cấu hình mẫu",
-    invalidJson: "JSON không hợp lệ.",
-    invalidSchema: "JSON đúng cú pháp nhưng không phải cấu hình hợp lệ. Chi tiết trong nhật ký.",
-    saveFailed: "Lưu thất bại. Xem nhật ký để biết chi tiết.",
-    invalidConfig: "Tệp ai-sdk-catalog.json của bạn không hợp lệ. Sửa trong Cài đặt (AI → JSON).",
+    invalidConfig: "Tệp ai-sdk-catalog.json của bạn không hợp lệ. Sửa trong Cài đặt (AI).",
     notConfigured: "Hãy thiết lập nhà cung cấp AI trong Cài đặt để bắt đầu.",
   },
 };

@@ -41,10 +41,10 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { type Browser, type Locator, type Page, webkit } from "playwright";
+import { geminiSeed } from "../src/lib/catalog-seed.ts";
 import { heroKeycaps } from "../src/lib/hero-demo.ts";
 import { NEUTRAL_MODIFIER } from "../src/lib/modifier.ts";
 import { extractResult, stripResultTags, wrapResult } from "../src/lib/protocol.ts";
-import { geminiQuickCatalog } from "../src/lib/quickstart.ts";
 import { POPUP_RESULT_FIXTURES, SCREENSHOT_SCENARIOS } from "../src/lib/screenshot-scenarios.ts";
 import type { ModelCall } from "../src/screenshot/model-call.ts";
 import { type Demo, DEMOS, FRAMES, VIDEO_SCALE } from "./demo-video/demos.ts";
@@ -1387,7 +1387,7 @@ async function generateVideos(job: {
     );
   }
   const key = recording === undefined ? apiKey : undefined;
-  const catalog = geminiQuickCatalog(key ?? "replay", model);
+  const catalog = geminiSeed(key ?? "replay", model);
   const context = await browser.newContext({
     viewport: popupViewport,
     deviceScaleFactor: VIDEO_SCALE,

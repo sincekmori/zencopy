@@ -12,7 +12,8 @@
  *  the settings tab rides the generic `tab` parameter instead of one
  *  scenario per tab. */
 
-import { geminiQuickCatalog } from "./quickstart.ts";
+import type { Seed } from "ai-sdk-catalog-settings";
+import { geminiSeed } from "./catalog-seed.ts";
 
 /** `?screenshot=` values components react to. */
 export const RULE_EDITOR_SCENARIO = "rule-editor";
@@ -27,12 +28,12 @@ export const POPUP_CUSTOM_SCENARIO = "popup-custom";
  *  src-tauri/src/windows.rs (pinned by a ts_mirror test there). */
 const POPUP_VIEWPORT = { width: 615, height: 620 };
 
-/** What the AI tab is shot with: the free Google key everyone starts from,
- *  so the picture shows the reader's own screen (provider, model, the key's
- *  dots) rather than the empty JSON editor an unconfigured app opens on. The
+/** What the AI tab is shot with: the free Google key most people start with,
+ *  so the picture shows the reader's own screen (a provider, and the model of
+ *  the default role) rather than the empty one of an unconfigured app. The
  *  key is a placeholder of a key's length — Gemini keys share no fixed
  *  prefix any more, so none is imitated — and never reaches a network. */
-const SETTINGS_AI_CATALOG = geminiQuickCatalog("x".repeat(39));
+const SETTINGS_AI_CATALOG = geminiSeed("x".repeat(39));
 
 interface Viewport {
   width: number;
@@ -59,8 +60,9 @@ export interface ScreenshotScenario {
   settings?: ScenarioSettings;
   /** The window the shot shows, where it is not the settings window. */
   viewport?: Viewport;
-  /** Seeded on the harness's driver global as the app's catalog. */
-  catalog?: unknown;
+  /** Seeded on the harness's driver global as the app's AI settings: the
+   *  config file's text, and the keys it names. */
+  catalog?: Seed;
   /** The screen carries the key chord (⌘ + C + C on macOS, Ctrl + C + C
    *  elsewhere — the welcome hero, and the settings window's tagline under
    *  every tab and dialog): the runner shoots it as both and the docs show

@@ -197,12 +197,8 @@ export interface Messages {
   };
   welcome: {
     title: string;
-    /** Primary CTA — starts with the entered key; disabled while empty. */
+    /** The one button: goes on to the settings, where a provider is set up. */
     start: string;
-    keyLabel: string;
-    keyHint: string;
-    /** Secondary CTA — skips the key and opens the full provider settings. */
-    otherSetup: string;
   };
   trigger: {
     /** Linux, GNOME Wayland: the trigger extension is installed but GNOME only
@@ -371,30 +367,7 @@ export interface Messages {
   };
   ai: {
     title: string;
-    hint: string;
     disclosure: string;
-    provider: string;
-    providerCompatible: string;
-    baseUrl: string;
-    /** The form's one model: the `default` role's, which every prompt runs
-     *  on unless the JSON gives it a role of its own. The label is the word
-     *  for a model and no more — "default" would only make the form's reader
-     *  ask what else there is, which the form has no answer to. */
-    model: string;
-    apiKey: string;
-    apiKeyHint: string;
-    /** The JSON editor's privacy veil (and its close toggle) — API keys stay
-     *  masked behind it until the veil is clicked. */
-    revealKeys: string;
-    freeKeyLink: string;
-    test: string;
-    testOk: string;
-    testUnreachable: string;
-    advancedHint: string;
-    examplesLink: string;
-    invalidJson: string;
-    invalidSchema: string;
-    saveFailed: string;
     invalidConfig: string;
     notConfigured: string;
   };

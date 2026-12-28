@@ -1,8 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
-import { generateText, type ModelMessage, streamText } from "ai";
-import { type Catalog, type Config, createCatalog, type RoleEntry } from "ai-sdk-catalog";
-import { ping } from "ai-sdk-ping";
+import { generateText, type LanguageModel, type ModelMessage, streamText } from "ai";
+import { type Catalog, type Config, createCatalog, type ModelCost } from "ai-sdk-catalog";
+import { readSnapshot } from "ai-sdk-catalog-settings";
 import { Liquid } from "liquidjs";
+import { CATALOG_APP, catalogHost } from "@/lib/catalog-host.ts";
 import { languageOf } from "@/lib/language-of.ts";
 import { listPrompts } from "@/lib/prompts.ts";
 import { getUserContext } from "@/lib/settings.ts";
@@ -14,13 +14,13 @@ import DRAFT_TEMPLATE from "@/lib/draft-instruction.md?raw";
 // the error sentinels and the PromptInput shape live on the facade.
 import {
   type PromptInput,
+  DEFAULT_ROLE,
   EMPTY_RESULT,
   INVALID_CONFIG,
   NOT_CONFIGURED,
   TIMED_OUT,
   type StreamOutcome,
   type TokenUsage,
-  REQUIRED_ROLES,
 } from "@/lib/llm.ts";
 import { createLogger } from "@/lib/log.ts";
 // The system-prompt assembly and the <result> streaming protocol (pure, no
@@ -42,127 +42,108 @@ const log = createLogger("llm");
  *  connection can never spin the popup forever. */
 const INACTIVITY_TIMEOUT_MS = 90_000;
 
-/** The catalog with ZenCopy's {@link REQUIRED_ROLES} proven present — a
- *  config missing them fails validation up front, and these typed lookups
- *  can't miss. */
-type ZenCatalog = Catalog<(typeof REQUIRED_ROLES)[number]>;
+/** What a run on a config that does not serve it ends with. What is wrong
+ *  goes to the log only: the user always sees an i18n sentence, never the raw
+ *  issues. */
+function invalidConfig(problem: string): Error {
+  const detail = new Error(problem);
+  log.error("ai-sdk-catalog.json failed validation", detail);
+  return new Error(INVALID_CONFIG, { cause: detail });
+}
 
-/** The role a run uses, with what it resolves to: the first of the prompt's
- *  roles the config maps, or undefined when it maps none of them. Which
- *  roles a prompt runs with, and in what order, is Rust's to say
- *  (`Prompt::roles` in src-tauri/src/prompts.rs: a pre-installed prompt
- *  offers the one its id names and then `default`, a user's prompt names
- *  exactly one), so nothing here tells one prompt from another. Beyond the
- *  required roles the names are the user's own vocabulary, looked up among
- *  the config's own keys: what every object inherits (`constructor`) is no
- *  role. */
-function roleFor(
-  resolved: ZenCatalog,
-  roles: readonly string[],
-): { role: string; entry: RoleEntry } | undefined {
-  const mapped = new Map<string, RoleEntry>(Object.entries(resolved.roles));
-  for (const role of roles) {
-    const entry = mapped.get(role);
-    if (entry !== undefined) {
-      return { role, entry };
+/** What serves a run: the role it runs as, the address that role resolves
+ *  to, and the model itself. */
+interface Served {
+  role: string;
+  key: string;
+  model: LanguageModel;
+}
+
+/** What serves a run with these roles, by what ai-sdk-catalog.json says right
+ *  now and the keys it names. Both are read on every call (two small IPC
+ *  round trips: the file, and the keys from the keychain) and checked by the
+ *  settings library, the way its screen checks them — so "valid in the
+ *  settings" and "valid at run time" are one judgement, and an edit takes
+ *  effect on the next run whoever made it: the settings window, a text
+ *  editor, a sync tool. Nothing is kept: Retry reads everything again.
+ *
+ *  The run uses the first of its roles the config maps. Which roles a prompt
+ *  runs with, and in what order, is Rust's to say (`Prompt::roles` in
+ *  src-tauri/src/prompts.rs: a pre-installed prompt offers the one its id
+ *  names and then `default`, a user's prompt names exactly one), so nothing
+ *  here tells one prompt from another. Beyond the default role the names are
+ *  the user's own vocabulary, looked up among the config's own keys: what
+ *  every object inherits (`constructor`) is no role.
+ *
+ *  Whether the settings are finished is asked of that role and of no other:
+ *  a run on a role whose provider has its key is not held up by a default
+ *  role that lacks one, and a role whose key is not there ends as
+ *  NOT_CONFIGURED, like the default role's. */
+async function serve(roles: readonly string[]): Promise<Served> {
+  const snapshot = await readSnapshot(CATALOG_APP);
+  if (snapshot.problem !== undefined) {
+    throw invalidConfig(snapshot.problem);
+  }
+  const { catalog } = snapshot;
+  const mapped = new Set(catalog?.roles());
+  const role = roles.find((name) => mapped.has(name));
+  if (catalog === undefined || role === undefined) {
+    // None of the run's roles is mapped. While the settings are not finished
+    // (no provider, no model for the default role), that is what there is to
+    // say, and the settings screen asks for what is missing. In finished
+    // settings it is a config problem and deserves the config-problem
+    // message, not a raw throw from deep inside the model lookup.
+    if (!snapshot.ready) {
+      throw new Error(NOT_CONFIGURED);
     }
+    const names = roles.map((name) => `"${name}"`).join(", ");
+    throw invalidConfig(`the config's roles map none of ${names}`);
   }
-  return undefined;
-}
-
-/** The fetch every provider's requests go through. The webview is a browser
- *  origin, and Anthropic's API turns a browser away at the CORS preflight
- *  unless the request states that calling it directly is intended; no option
- *  of the AI SDK sends that header, so it is added here, to requests that
- *  speak Anthropic's protocol and to no other. (`globalThis.fetch` is read
- *  per call: the screenshot harness swaps it.) */
-const providerFetch: typeof fetch = async (input, init) => {
-  const headers = new Headers(init?.headers);
-  if (!headers.has("anthropic-version")) {
-    return await globalThis.fetch(input, init);
-  }
-  headers.set("anthropic-dangerous-direct-browser-access", "true");
-  return await globalThis.fetch(input, { ...init, headers });
-};
-
-/** Build the catalog a config describes — one validating pass: createCatalog
- *  checks it against the package's zod schema (readable, path-annotated
- *  issues), that every provider is one it can drive, AND that the roles
- *  ZenCopy requires are assigned. Throws what it finds. */
-function build(config: Config): ZenCatalog {
-  return createCatalog(config, { requiredRoles: REQUIRED_ROLES, fetch: providerFetch });
-}
-
-/** The last catalog built, with the config text it was built from. */
-let cached: { text: string; catalog: ZenCatalog } | undefined;
-
-/** The config a text holds, proven to be one a run can use: it is built
- *  exactly as a run builds it. The settings screens check what they are
- *  about to save with this, so "valid in the editor" and "valid at run time"
- *  are one judgement. Throws what it finds — a SyntaxError for text that is
- *  not JSON. Building reads no key and touches no network, and what is built
- *  is kept: the run or the test that follows a save finds it made. */
-export function runnableConfig(text: string): Config {
-  const config = JSON.parse(text) as Config;
-  cached = { text, catalog: build(config) };
-  return config;
-}
-
-/** The catalog for what ai-sdk-catalog.json says right now. The file is read
- *  on every call (one small IPC round trip) and the catalog rebuilt only when
- *  its text has changed — so an edit takes effect on the next run whoever
- *  made it: the settings window, a text editor, a sync tool. A failure is
- *  never kept: Retry reads the file again. */
-async function catalog(): Promise<ZenCatalog> {
-  // Rust is IO only (read text); all parsing and validation happens here.
-  // API keys are inline in the file — a GUI app never sees shell environment
-  // variables (launchd, not the shell, is its parent), so the catalog's
-  // `{ "envVarName": … }` key form would resolve to nothing here; inline
-  // strings are the only form that works in ZenCopy.
-  const text = await invoke<string>("read_catalog");
-  if (cached?.text === text) {
-    return cached.catalog;
-  }
-  if (!text.trim()) {
-    throw new Error(NOT_CONFIGURED);
-  }
+  // Asked for by its role, so that the settings a role may carry in the
+  // config (`{ "model": …, "settings": … }`) apply to the run. The catalog
+  // refuses a model whose key is not there, which is how the settings screen
+  // tells a role that is ready from one that is not.
+  let model: LanguageModel;
   try {
-    cached = { text, catalog: build(JSON.parse(text) as Config) };
-    return cached.catalog;
+    model = catalog.languageModel(role);
   } catch (error) {
-    // The thrown detail is for the log only — the user always sees an i18n
-    // sentence, never the raw issues.
-    log.error("ai-sdk-catalog.json failed validation", error);
-    throw new Error(INVALID_CONFIG, { cause: error });
+    log.warn(`the model of the role "${role}" cannot be called yet`, error);
+    throw new Error(NOT_CONFIGURED, { cause: error });
   }
+  return { role, key: catalog.describe(role).key, model };
 }
-
-/** Thrown when the connection test could not reach the model. */
-const UNREACHABLE = "unreachable";
-
-/** How long the connection test may take overall. Shorter than the prompt
- *  watchdog — a test is an interactive "is my config right?" check. */
-const TEST_TIMEOUT_MS = 30_000;
 
 /**
- * Price sheets for every cataloged model, keyed by the same "provider:model"
+ * Price sheets for the models named, keyed by the same "provider:model"
  * address the usage ledger records, with the prices renamed into the ledger's
  * own snake_case buckets — so a run's cost is the dot product of an event's
- * `tokens` with this map's entry, no further translation anywhere. Models the
- * catalog has no price for (local endpoints, unlisted ids) are simply absent;
- * an unreadable config yields an empty map, never an error — the cost viewer
+ * `tokens` with this map's entry, no further translation anywhere. A model is
+ * priced by the config's own `cost` for it, else by the price table that
+ * comes with ai-sdk-catalog for its provider's vendor; models neither prices
+ * (local endpoints, a provider the config no longer has) are simply absent.
+ * An unreadable config yields an empty map, never an error — the cost viewer
  * degrades to "unknown" instead of failing.
+ *
+ * A price needs no key and no vendor's SDK: the config alone says which
+ * vendor's model an address is. So the keychain is left alone here — this
+ * runs around every prompt run.
  */
-export async function modelCosts(): Promise<Record<string, TokenUsage>> {
-  let resolved: Awaited<ReturnType<typeof catalog>>;
+export async function modelCosts(models: readonly string[]): Promise<Record<string, TokenUsage>> {
+  let described: Catalog;
   try {
-    resolved = await catalog();
+    const { text } = await catalogHost.load();
+    described = createCatalog(JSON.parse(text) as Config, { vendors: {} });
   } catch {
     return {};
   }
   const prices: Record<string, TokenUsage> = {};
-  for (const [key, entry] of resolved.meta) {
-    const cost = entry.cost;
+  for (const model of new Set(models)) {
+    let cost: ModelCost | undefined;
+    try {
+      ({ cost } = described.describe(model));
+    } catch {
+      cost = undefined; // a provider the config no longer has
+    }
     if (cost) {
       const price: TokenUsage = {};
       if (cost.input !== undefined) {
@@ -177,41 +158,15 @@ export async function modelCosts(): Promise<Record<string, TokenUsage>> {
       if (cost.cacheWrite !== undefined) {
         price.cache_write = cost.cacheWrite;
       }
-      prices[key] = price;
+      prices[model] = price;
     }
   }
   return prices;
 }
 
-/**
- * Verify the saved catalog end to end: build it from what is on disk, then probe
- * the `default` role with ai-sdk-ping (which aborts on the first stream event,
- * so latency and cost stay minimal). Config errors (missing file, bad JSON,
- * unknown role) throw with their real reason; an unreachable model throws
- * UNREACHABLE — ping reports reachability only, not why.
- */
-export async function testConnection(): Promise<void> {
-  const resolved = await catalog();
-
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  try {
-    // A timeout is inherently a constructed promise — nothing to reuse here,
-    // and ping() takes no abort signal (yet).
-    // oxlint-disable-next-line promise/avoid-new
-    const deadline = new Promise<never>((_resolve, reject) => {
-      watchdog = setTimeout(() => {
-        reject(new Error(TIMED_OUT));
-      }, TEST_TIMEOUT_MS);
-    });
-    const reachable = await Promise.race([ping(resolved.modelForRole("default")), deadline]);
-    if (!reachable) {
-      throw new Error(UNREACHABLE);
-    }
-  } finally {
-    clearTimeout(watchdog);
-  }
-  log.debug("connection test passed (role=default)");
-}
+/** How long drafting an instruction may take overall. Shorter than the
+ *  prompt watchdog — it is an interactive step of a form. */
+const DRAFT_TIMEOUT_MS = 30_000;
 
 // The meta-prompt is itself a Liquid template (the examples section), but its
 // *content* documents the `{{ … }}` variables literally — so this instance
@@ -240,19 +195,19 @@ async function builtinExamples(): Promise<{ label: string; instructions: string 
 /**
  * Draft a prompt instruction from the user's rough description, using the
  * default role. Same failure modes as a prompt run (NOT_CONFIGURED,
- * INVALID_CONFIG, EMPTY_RESULT); bounded like the connection test.
+ * INVALID_CONFIG, EMPTY_RESULT); bounded, as a step of a form is.
  */
 export async function draftInstruction(description: string): Promise<string> {
-  const [resolved, builtins] = await Promise.all([catalog(), builtinExamples()]);
+  const [{ model }, builtins] = await Promise.all([serve([DEFAULT_ROLE]), builtinExamples()]);
   const instructions = await metaLiquid.parseAndRender(DRAFT_TEMPLATE, { builtins });
   // No result-tag protocol here, on purpose: with it, the model weaves "wrap
   // the output in tags" into the drafted instruction itself. The tolerant
   // extraction still strips tags if a model adds them anyway.
   const { text } = await generateText({
-    model: resolved.modelForRole("default"),
+    model,
     instructions,
     prompt: description,
-    abortSignal: AbortSignal.timeout(TEST_TIMEOUT_MS),
+    abortSignal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
   });
   const drafted = extractResult(text, true) ?? text.trim();
   if (!drafted) {
@@ -320,14 +275,14 @@ export async function streamPrompt(
     vars["text"] = texts.map((file) => file.data).join("\n\n---\n\n");
   }
 
-  const [instructions, prompt, userContext, resolved] = await Promise.all([
+  const [instructions, prompt, userContext, served] = await Promise.all([
     liquid.parseAndRender(input.instructions, vars),
     liquid.parseAndRender(input.prompt, vars),
     // Read fresh per run, so what the user just wrote of themselves — in the
     // settings window or in the file itself — applies without any event
     // plumbing (a small file of the app's own, one IPC round trip).
     getUserContext(),
-    catalog(),
+    serve(input.roles),
   ]);
 
   // One signal reaches the SDK, fed by two sources: the caller's Stop and the
@@ -404,18 +359,8 @@ export async function streamPrompt(
   // others (API errors) go to `onError` and the stream just ends. Capture them
   // so we surface the real reason instead of silently rendering nothing.
   let streamError: unknown;
-  // One of the prompt's roles must be mapped in the config — none is a
-  // config problem and deserves the config-problem message, not a raw throw
-  // from deep inside the model lookup. `default` itself is proven present.
-  const served = roleFor(resolved, input.roles);
-  if (served === undefined) {
-    const names = input.roles.map((role) => `"${role}"`).join(", ");
-    const detail = new Error(`the config's roles map none of ${names}`);
-    log.error("ai-sdk-catalog.json failed validation", detail);
-    throw new Error(INVALID_CONFIG, { cause: detail });
-  }
   const stream = streamText({
-    model: resolved.model(served.entry.key),
+    model: served.model,
     instructions: composeInstructions(instructions, userContext),
     messages,
     abortSignal: aborter.signal,
@@ -426,7 +371,7 @@ export async function streamPrompt(
   const { textStream } = stream;
   // The catalog address that serves this run — the fact cost math needs
   // (roles are indirection; the statistics record what they resolved to).
-  const modelRef = served.entry.key;
+  const modelRef = served.key;
   // The SDK settles `usage` when the stream ends; an aborted stream may
   // reject it or leave it hanging, so cap the wait and settle for "unknown".
   // The mapping to our own field names is the schema firewall: when the SDK

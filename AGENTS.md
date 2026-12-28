@@ -35,7 +35,7 @@ A linter's finding is fixed, not silenced: a rule is disabled inline only with a
 
 Each script's header says what it takes and what it does.
 
-- `bun run dev-reset` (`-y` skips the confirmation) — the local app state back to a clean first run: config with API keys, settings store, logs, autostart entry
+- `bun run dev-reset` (`-y` skips the confirmation) — the local app state back to a clean first run: config, the API keys in the system keychain, settings store, logs, autostart entry
 - `ZENCOPY_FAKE_UPDATE=9.9.9 bun tauri dev` — fakes an available update, to exercise the update UI without publishing a release
 - `bun run screenshot [scenario …] [--locale <code>]` — the app's screens per locale, for the docs, in headless WebKit (one-time `bunx playwright install webkit`); commit only the shots a doc actually uses
 - `bun run demo-video [--locale <code>] [--record]` — the docs' demo videos: a plain run replays the recordings and calls no model, `--record` has the model answer afresh and needs `GEMINI_API_KEY`; needs ffmpeg 9 on PATH besides the screenshot prerequisites
@@ -52,7 +52,7 @@ In the frontend (`src/`):
   The exception is a value that must be passed as a `useEffect` dependency and needs a stable reference even if the compiler bails out on that component — with a short comment saying why.
 - **`bun run lint` fails on every component or hook the compiler gives up on**, naming the line and the reason.
   Inside a component or a hook it cannot take a `try … finally`, a `throw` inside a `try`, a conditional, logical or optional-chaining expression (`?:`, `&&`, `||`, `??`, `?.`) inside a `try` block, `??=`, or a dynamic `import()`.
-  Write around it: compute the value before the `try`, or move the procedure into a module-level function that reports how it ended and let the component act on that (`runPrompt` in [src/components/popup.tsx](src/components/popup.tsx), `editCatalog` in [src/lib/catalog-file.ts](src/lib/catalog-file.ts)).
+  Write around it: compute the value before the `try`, or move the procedure into a module-level function that reports how it ended and let the component act on that (`runPrompt` in [src/components/popup.tsx](src/components/popup.tsx)).
 - **Babel stays on the 7 line** (`@babel/core` in package.json): the compiler is built against Babel 7's AST, and under Babel 8 it skips every component whose destructured props carry a default — [react/react#36868](https://github.com/react/react/issues/36868).
   Lift the pin, and Dependabot's ignore for it, when a compiler release supports Babel 8; the check above says whether one does.
 - **Every user-visible string is a message** in [src/lib/messages/](src/lib/messages/), read through `useT()`: none is hard-coded into a component, and changing a `Messages` key means updating every locale file in the same commit — the build fails otherwise, by design.
@@ -85,7 +85,8 @@ In the backend (`src-tauri/`):
   The app knows nothing of what keeps a folder current, and reads a repository with the computer's own `git`: a folder is whatever the system shows as one.
 - **From v0.21.0 on, the app brings a configuration to its own shape by itself.**
   An update installs itself at a start of the app, so nobody is there to run a script after one: a change to what a configuration file holds comes with its migration, run at that start (`migrate_config` in [src-tauri/src/config.rs](src-tauri/src/config.rs)).
-  What a version below 0.21.0 left is not read by the app: for that there is [scripts/migrate-config.cmd](scripts/migrate-config.cmd), which a user on Windows runs once, by a double click.
+  The app does not read what a version below 0.21.0 left, nor the AI settings as they were written up to v0.22.0, with the API keys in the file: the users were few enough to be handed a script.
+  That script is [scripts/migrate-config.cmd](scripts/migrate-config.cmd), which a user on Windows runs once, by a double click; the keys go to Credential Manager.
   It is a batch file around a script for Windows PowerShell 5.1, ASCII only and with CRLF line endings.
   It writes JSON as the app writes it everywhere: two spaces a level, line feeds, and one to end the file.
 - **The version is package.json's, and nowhere else**: the app, its installers, the update manifest and the site's download links are built from that one number.
@@ -93,6 +94,8 @@ In the backend (`src-tauri/`):
 - **Publish a release's draft only after its `manifest` job is green**: until that job has rewritten them, the links in `latest.json` count against GitHub's hourly quota for unauthenticated requests.
 - **A dependency's version is a day old before it goes in**, our own libraries excepted: [bunfig.toml](bunfig.toml) and [.github/dependabot.yml](.github/dependabot.yml) name them, in lists that match.
   Dependabot waits that day by its cooldown, and bun where the machine's own bunfig sets `minimumReleaseAge`; nothing makes cargo wait, so a crate's date is looked up on crates.io before a `cargo update`.
+- **The AI settings screen is one library in two halves**, released together under one version: the npm package `ai-sdk-catalog-settings` and the crate `tauri-plugin-ai-sdk-catalog`.
+  A test holds the two to the same minor version, and Dependabot proposes each half in a PR of its own: a new minor version goes in as one change that moves both.
 - **The workflows pin every action to a commit** (the comment beside each names the version; Dependabot proposes the bumps), and CI installs the Bun that package.json's `packageManager` names.
   The one pin Dependabot leaves alone is dtolnay/rust-toolchain's: it is a commit of that action's master branch, which has no releases for the one-day cooldown to count from, so it is moved by hand, to a commit a day old.
 - **The brand mark is drawn once, in [src/lib/brand.ts](src/lib/brand.ts)**, and no icon or logo file is committed: everything that shows the mark is rendered from that module when it is built.
@@ -100,7 +103,7 @@ In the backend (`src-tauri/`):
 
 ## Adding a language
 
-The compiler and the tests ask for part of it: the messages file with its `LOCALES` and `LOADERS` entries, the `Locale` variant with its tray labels ([src-tauri/src/tray.rs](src-tauri/src/tray.rs)), the Automation sentence (`src-tauri/infoplist/<code>.lproj/InfoPlist.strings`), and the language's forms ([src/lib/language-forms.ts](src/lib/language-forms.ts)).
+The compiler and the tests ask for part of it: the messages file with its `LOCALES` and `LOADERS` entries, the `Locale` variant with its tray labels ([src-tauri/src/tray.rs](src-tauri/src/tray.rs)), the Automation sentence (`src-tauri/infoplist/<code>.lproj/InfoPlist.strings`), the language's forms ([src/lib/language-forms.ts](src/lib/language-forms.ts)), and the words of the AI settings screen ([src/components/ai-catalog.tsx](src/components/ai-catalog.tsx)), which `ai-sdk-catalog-settings` has to have first.
 Nothing asks for the rest:
 
 - for a right-to-left language, its code in `RTL_LOCALES` ([src/lib/messages/index.ts](src/lib/messages/index.ts))

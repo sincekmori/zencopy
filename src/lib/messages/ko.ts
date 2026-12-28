@@ -143,10 +143,7 @@ export const ko: Messages = {
   },
   welcome: {
     title: "ZenCopy에 오신 것을 환영합니다",
-    start: "이 키로 시작",
-    keyLabel: "Gemini API 키",
-    keyHint: "무료 Gemini API 키가 가장 빠른 시작 방법입니다. 발급:",
-    otherSetup: "다른 방법으로 설정",
+    start: "시작하기",
   },
   trigger: {
     awaitingLogin:
@@ -255,27 +252,9 @@ export const ko: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "프롬프트에 사용할 제공업체와 모델.",
     disclosure:
       "복사한 내용은 설정한 제공업체로 직접 전송됩니다. ZenCopy에는 중계 서버도 텔레메트리도 없습니다. API 요금은 본인 부담이며, AI 출력은 틀릴 수 있습니다.",
-    provider: "제공업체",
-    providerCompatible: "OpenAI 호환",
-    baseUrl: "베이스 URL",
-    model: "모델",
-    apiKey: "API 키",
-    apiKeyHint: "이 기기에만 저장됩니다.",
-    revealKeys: "API 키 표시",
-    freeKeyLink: "무료 API 키 발급 (Google AI Studio)",
-    test: "테스트",
-    testOk: "연결됨",
-    testUnreachable: "연결에 실패했습니다. 모델 이름, API 키, 베이스 URL, 네트워크를 확인하세요.",
-    advancedHint:
-      "설정을 직접 작성합니다. 사내 게이트웨이, 여러 프로바이더 병용, 프롬프트별 모델 지정은 여기에서.",
-    examplesLink: "설정 예시 보기",
-    invalidJson: "잘못된 JSON입니다.",
-    invalidSchema: "JSON 문법은 맞지만 유효한 설정이 아닙니다. 자세한 내용은 로그를 확인하세요.",
-    saveFailed: "저장에 실패했습니다. 자세한 내용은 로그를 확인하세요.",
-    invalidConfig: "ai-sdk-catalog.json이 잘못되었습니다. 설정(AI → JSON)에서 수정하세요.",
+    invalidConfig: "ai-sdk-catalog.json이 잘못되었습니다. 설정(AI)에서 수정하세요.",
     notConfigured: "먼저 설정에서 AI 제공업체를 구성하세요.",
   },
 };

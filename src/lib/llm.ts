@@ -1,12 +1,14 @@
-import type { Config } from "ai-sdk-catalog";
+import type { defaultRole } from "ai-sdk-catalog-settings";
 import type { Attachment } from "@/lib/capture.ts";
 
-/** Thrown when no LLM provider has been set up yet (first run). The popup shows a
- *  friendly prompt and opens settings instead of a raw error. */
+/** Thrown when the AI settings are not finished for the run: no provider yet
+ *  (first run), no model for the default role, or no key for the provider of
+ *  the role the run uses. The popup shows a friendly prompt and opens
+ *  settings instead of a raw error. */
 export const NOT_CONFIGURED = "not-configured";
 
-/** Thrown when ai-sdk-catalog.json exists but does not parse — bad JSON or a
- *  shape the zod schema rejects. The user gets a "fix it in settings" message;
+/** Thrown when ai-sdk-catalog.json exists but is not a config — bad JSON or a
+ *  shape ai-sdk-catalog rejects. The user gets a "fix it in settings" message;
  *  the full validation error (with paths) goes to the log. */
 export const INVALID_CONFIG = "invalid-config";
 
@@ -19,11 +21,12 @@ export const TIMED_OUT = "timed-out";
  *  empty body would read as "success with no output". */
 export const EMPTY_RESULT = "empty-result";
 
-/** The catalog roles ZenCopy itself depends on: a prompt that names no role
- *  runs as `default`, so does a pre-installed prompt whose own role the
- *  config does not map, and the connection test pings it. (Rust's
- *  DEFAULT_ROLE is the same role, pinned by a ts_mirror test there.) */
-export const REQUIRED_ROLES = ["default"] as const;
+/** The catalog role a prompt that names none runs as, and so does a
+ *  pre-installed prompt whose own role the config does not map. It is the
+ *  role the settings library has, and requires, in every app: the compiler
+ *  holds this name to the library's, and a ts_mirror test Rust's DEFAULT_ROLE
+ *  to this one. */
+export const DEFAULT_ROLE = "default" satisfies typeof defaultRole;
 
 /** One turn of a prompt thread: the follow-up question that produced the
  *  reply (`text` is partial while the turn still streams). The first turn
@@ -39,8 +42,8 @@ export interface Exchange {
 
 export interface PromptInput {
   /** The catalog roles to run with, in the order they are tried: the run
-   *  uses the first one the config maps, and a config that maps none of
-   *  them is INVALID_CONFIG. */
+   *  uses the first one the config maps, and finished settings that map
+   *  none of them are INVALID_CONFIG. */
   roles: readonly string[];
   instructions: string;
   prompt: string;
@@ -79,8 +82,8 @@ export interface StreamOutcome {
   tokens?: TokenUsage | undefined;
 }
 
-// This module is a thin facade: the AI SDK with its eleven providers, Liquid,
-// and franc together dominate the bundle (~half of it), yet they are needed
+// This module is a thin facade: the AI SDK with its providers, Liquid, and
+// franc together dominate the bundle (~half of it), yet they are needed
 // only at these user-initiated, network-bound moments. Loading them behind a
 // dynamic import keeps them out of every window's startup parse; the import
 // cost is noise next to the LLM round trip (and the popup warms it on mount).
@@ -101,33 +104,13 @@ export async function streamPrompt(
   return impl.streamPrompt(input, onChunk, signal);
 }
 
-/** Price per 1M tokens for every cataloged model ("provider:model" -> buckets
- *  matching {@link TokenUsage}); empty when the config is missing or broken. */
-export async function modelCosts(): Promise<Record<string, TokenUsage>> {
+/** Price per 1M tokens for the models named ("provider:model" -> buckets
+ *  matching {@link TokenUsage}), each as the config and the price table that
+ *  comes with ai-sdk-catalog price it; a model neither prices is left out,
+ *  and so are all of them when the config is missing or broken. */
+export async function modelCosts(models: readonly string[]): Promise<Record<string, TokenUsage>> {
   const impl = await import("@/lib/llm-impl.ts");
-  return impl.modelCosts();
-}
-
-/**
- * The config a text holds, proven to be one a run can use — built exactly as
- * a run builds it, so the settings screens and the runtime cannot disagree
- * about what is valid. Throws what it finds (a SyntaxError for text that is
- * not JSON).
- */
-export async function runnableConfig(text: string): Promise<Config> {
-  const impl = await import("@/lib/llm-impl.ts");
-  return impl.runnableConfig(text);
-}
-
-/**
- * Verify the saved catalog end to end: build it from what is on disk, then
- * probe the `default` role. Config errors (missing file, bad JSON, unknown
- * role) throw with their real reason; an unreachable model throws
- * "unreachable".
- */
-export async function testConnection(): Promise<void> {
-  const impl = await import("@/lib/llm-impl.ts");
-  return impl.testConnection();
+  return impl.modelCosts(models);
 }
 
 /**

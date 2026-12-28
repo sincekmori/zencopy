@@ -132,10 +132,7 @@ export const zhHans: Messages = {
   },
   welcome: {
     title: "欢迎使用 ZenCopy",
-    start: "用这个密钥开始",
-    keyLabel: "Gemini API 密钥",
-    keyHint: "免费的 Gemini API 密钥是最快的上手方式——获取地址：",
-    otherSetup: "用其他方式设置",
+    start: "开始使用",
   },
   trigger: {
     awaitingLogin:
@@ -242,26 +239,9 @@ export const zhHans: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "提示词所使用的提供商和模型。",
     disclosure:
       "你复制的内容会直接发送给你配置的提供商——ZenCopy 没有中转服务器，也没有遥测。API 费用由你自行承担，AI 的输出可能有误。",
-    provider: "提供商",
-    providerCompatible: "OpenAI 兼容",
-    baseUrl: "Base URL",
-    model: "模型",
-    apiKey: "API 密钥",
-    apiKeyHint: "仅保存在本设备上。",
-    revealKeys: "显示 API 密钥",
-    freeKeyLink: "获取免费 API 密钥（Google AI Studio）",
-    test: "测试",
-    testOk: "连接成功",
-    testUnreachable: "连接失败。请检查模型名称、API 密钥、Base URL 和网络。",
-    advancedHint: "直接编写配置——企业网关、多个提供商并用、按提示词指定模型都在这里。",
-    examplesLink: "查看配置示例",
-    invalidJson: "JSON 无效。",
-    invalidSchema: "JSON 格式正确，但不是有效的配置。详情见日志。",
-    saveFailed: "保存失败。详情见日志。",
-    invalidConfig: "ai-sdk-catalog.json 无效。请在设置（AI → JSON）中修复。",
+    invalidConfig: "ai-sdk-catalog.json 无效。请在设置（AI）中修复。",
     notConfigured: "请先在设置中配置 AI 提供商。",
   },
 };

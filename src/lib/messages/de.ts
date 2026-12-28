@@ -146,10 +146,7 @@ export const de: Messages = {
   },
   welcome: {
     title: "Willkommen bei ZenCopy",
-    start: "Mit diesem Schlüssel starten",
-    keyLabel: "Gemini-API-Schlüssel",
-    keyHint: "Ein kostenloser Gemini-API-Schlüssel ist der schnellste Einstieg — erhältlich unter",
-    otherSetup: "Anders einrichten",
+    start: "Loslegen",
   },
   trigger: {
     awaitingLogin:
@@ -264,29 +261,9 @@ export const de: Messages = {
   },
   ai: {
     title: "KI",
-    hint: "Der Anbieter und das Modell für Prompts.",
     disclosure:
       "Was du kopierst, wird direkt an den von dir konfigurierten Anbieter gesendet — ZenCopy hat weder Relay-Server noch Telemetrie. API-Nutzung und Kosten trägst du selbst, und KI-Ausgaben können falsch sein.",
-    provider: "Anbieter",
-    providerCompatible: "OpenAI-kompatibel",
-    baseUrl: "Basis-URL",
-    model: "Modell",
-    apiKey: "API-Schlüssel",
-    apiKeyHint: "Wird lokal auf diesem Gerät gespeichert.",
-    revealKeys: "API-Schlüssel anzeigen",
-    freeKeyLink: "Kostenlosen API-Schlüssel holen (Google AI Studio)",
-    test: "Testen",
-    testOk: "Verbunden",
-    testUnreachable:
-      "Verbindung fehlgeschlagen. Prüfe Modellname, API-Schlüssel, Basis-URL und Netzwerk.",
-    advancedHint:
-      "Schreib die Konfiguration direkt — für ein Firmen-Gateway, mehrere Anbieter zugleich oder ein Modell pro Prompt.",
-    examplesLink: "Beispielkonfigurationen ansehen",
-    invalidJson: "Ungültiges JSON.",
-    invalidSchema: "Gültiges JSON, aber keine gültige Konfiguration. Details stehen im Log.",
-    saveFailed: "Speichern fehlgeschlagen. Details stehen im Log.",
-    invalidConfig:
-      "Deine ai-sdk-catalog.json ist ungültig. Behebe das in den Einstellungen (KI → JSON).",
+    invalidConfig: "Deine ai-sdk-catalog.json ist ungültig. Behebe das in den Einstellungen (KI).",
     notConfigured: "Richte zuerst deinen KI-Anbieter in den Einstellungen ein.",
   },
 };

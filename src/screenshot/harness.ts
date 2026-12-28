@@ -21,10 +21,11 @@
  *  The driver global, `globalThis.__zencopyHarness`, is the channel for what
  *  cannot ride a URL. A driver seeds it before this module runs (Playwright's
  *  `addInitScript`) and this module completes it:
- *  - `catalog` (in): the ai-sdk-catalog config `read_catalog` hands the app,
- *               as the JSON object or its text — with a real API key in it,
- *               the popup runs real model calls (the demo recordings). Never
- *               a URL parameter: a key must not land in a URL or a log line.
+ *  - `catalog` (in): the app's AI settings as the settings plugin holds
+ *               them: the ai-sdk-catalog config's text, and the keys it
+ *               names — with a real API key among them, the popup runs real
+ *               model calls (the demo recordings). Never a URL parameter: a
+ *               key must not land in a URL or a log line.
  *  - `settings` (in): the app's state for the shot — settings.json's keys as
  *               src/lib/settings.ts names them, and `autostart` for the
  *               login-time start, which the autostart plugin holds rather
@@ -49,6 +50,7 @@
  *  pre-installed prompts and each kind's default come from src-tauri/, not copies.
  */
 
+import { memoryHost } from "ai-sdk-catalog-settings";
 import kindsRaw from "../../src-tauri/prompts/kinds.json?raw";
 import promptsRs from "../../src-tauri/src/prompts.rs?raw";
 import { version } from "../../package.json";
@@ -152,14 +154,11 @@ Object.assign(storeData, seededSettings);
 /** What the mock's user-context.md says (`read_user_context`). */
 let userContext = "";
 
-/** What `read_catalog` returns: the seeded catalog, else the empty object
- *  the app reads as "nothing configured" (its Not-configured state). */
-function catalogText(): string {
-  if (harness.catalog === undefined) {
-    return "{}";
-  }
-  return typeof harness.catalog === "string" ? harness.catalog : JSON.stringify(harness.catalog);
-}
+/** What the settings plugin (tauri-plugin-ai-sdk-catalog) keeps, in memory
+ *  for the page's lifetime: the config file's text — none where nothing was
+ *  seeded, which the app reads as "nothing configured" — and the keys the
+ *  keychain would hold. */
+const aiSettings = memoryHost(harness.catalog);
 
 // ---- The model calls, recorded or replayed ------------------------------
 
@@ -505,7 +504,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return null;
   },
   read_usage_stats: () => [],
-  read_catalog: () => catalogText(),
+  "plugin:ai-sdk-catalog|load": () => aiSettings.load(),
+  "plugin:ai-sdk-catalog|save": (args) => aiSettings.save(args["text"] as string),
+  "plugin:ai-sdk-catalog|lookup": (args) => aiSettings.lookup(args["names"] as string[]),
+  "plugin:ai-sdk-catalog|set_key": (args) =>
+    aiSettings.setKey(args["name"] as string, args["value"] as string | undefined),
   // What the user says of themselves is a file of theirs: nothing here until
   // the settings window writes it.
   read_user_context: () => userContext,

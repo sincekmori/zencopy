@@ -142,10 +142,7 @@ export const en: Messages = {
   },
   welcome: {
     title: "Welcome to ZenCopy",
-    start: "Start with this key",
-    keyLabel: "Gemini API key",
-    keyHint: "A free Gemini API key is the fastest way in — get one at",
-    otherSetup: "Set up another way",
+    start: "Get started",
   },
   trigger: {
     awaitingLogin:
@@ -248,27 +245,9 @@ export const en: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "The provider and model used for prompts.",
     disclosure:
       "Whatever you copy is sent directly to the provider you configure — ZenCopy has no relay server and no telemetry. API usage and its costs are yours, and AI output can be wrong.",
-    provider: "Provider",
-    providerCompatible: "OpenAI-compatible",
-    baseUrl: "Base URL",
-    model: "Model",
-    apiKey: "API key",
-    apiKeyHint: "Stored locally on this device.",
-    revealKeys: "Show API keys",
-    freeKeyLink: "Get a free API key (Google AI Studio)",
-    test: "Test",
-    testOk: "Connected",
-    testUnreachable: "Connection failed. Check the model name, API key, base URL, and network.",
-    advancedHint:
-      "Write the configuration directly — for a corporate gateway, several providers side by side, or a model per prompt.",
-    examplesLink: "See example configs",
-    invalidJson: "Invalid JSON.",
-    invalidSchema: "Valid JSON, but not a valid config. Details are in the log.",
-    saveFailed: "Saving failed. See the log for details.",
-    invalidConfig: "Your ai-sdk-catalog.json is invalid. Fix it in Settings (AI → JSON).",
+    invalidConfig: "Your ai-sdk-catalog.json is invalid. Fix it in Settings (AI).",
     notConfigured: "Set up your AI provider in Settings to get started.",
   },
 };

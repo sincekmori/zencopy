@@ -133,10 +133,7 @@ export const th: Messages = {
   },
   welcome: {
     title: "ยินดีต้อนรับสู่ ZenCopy",
-    start: "เริ่มด้วยคีย์นี้",
-    keyLabel: "คีย์ API ของ Gemini",
-    keyHint: "คีย์ API ฟรีของ Gemini คือทางที่เร็วที่สุด — รับได้ที่",
-    otherSetup: "ตั้งค่าด้วยวิธีอื่น",
+    start: "เริ่มต้นใช้งาน",
   },
   trigger: {
     awaitingLogin:
@@ -243,27 +240,9 @@ export const th: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "ผู้ให้บริการและโมเดลที่พรอมต์ใช้",
     disclosure:
       "สิ่งที่คุณคัดลอกจะถูกส่งตรงไปยังผู้ให้บริการที่คุณตั้งค่า — ZenCopy ไม่มีเซิร์ฟเวอร์ตัวกลางและไม่มีการเก็บข้อมูลการใช้งาน ค่าใช้จ่าย API เป็นของคุณ และผลลัพธ์จาก AI อาจผิดพลาดได้",
-    provider: "ผู้ให้บริการ",
-    providerCompatible: "เข้ากันได้กับ OpenAI",
-    baseUrl: "URL หลัก",
-    model: "โมเดล",
-    apiKey: "คีย์ API",
-    apiKeyHint: "เก็บไว้ในเครื่องนี้เท่านั้น",
-    revealKeys: "แสดงคีย์ API",
-    freeKeyLink: "รับคีย์ API ฟรี (Google AI Studio)",
-    test: "ทดสอบ",
-    testOk: "เชื่อมต่อแล้ว",
-    testUnreachable: "เชื่อมต่อไม่สำเร็จ ตรวจสอบชื่อโมเดล, คีย์ API, URL หลัก และเครือข่าย",
-    advancedHint:
-      "เขียนการตั้งค่าโดยตรง — สำหรับเกตเวย์องค์กร ใช้ผู้ให้บริการหลายรายพร้อมกัน หรือกำหนดโมเดลต่อพรอมต์",
-    examplesLink: "ดูตัวอย่างการตั้งค่า",
-    invalidJson: "JSON ไม่ถูกต้อง",
-    invalidSchema: "JSON ถูกต้องแต่ไม่ใช่การตั้งค่าที่ใช้ได้ รายละเอียดอยู่ในบันทึก",
-    saveFailed: "บันทึกไม่สำเร็จ ดูรายละเอียดในบันทึก",
-    invalidConfig: "ai-sdk-catalog.json ของคุณไม่ถูกต้อง แก้ไขได้ในตั้งค่า (AI → JSON)",
+    invalidConfig: "ai-sdk-catalog.json ของคุณไม่ถูกต้อง แก้ไขได้ในตั้งค่า (AI)",
     notConfigured: "ตั้งค่าผู้ให้บริการ AI ในตั้งค่าเพื่อเริ่มต้น",
   },
 };

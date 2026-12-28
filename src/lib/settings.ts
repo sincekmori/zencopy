@@ -225,7 +225,7 @@ export function setUserContext(text: string): Promise<void> {
 const WELCOME_KEY = "welcomeSeen";
 
 /** Whether the first-run welcome has been shown (orientation, not consent —
- *  the data-flow disclosure lives next to the AI settings' Save button). */
+ *  the data-flow disclosure is on that screen, and with the AI settings). */
 export function isWelcomeSeen(): Promise<boolean> {
   return readSetting(WELCOME_KEY, z.boolean(), false);
 }

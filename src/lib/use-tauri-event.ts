@@ -95,8 +95,8 @@ export function useLiveValue<T>(
 }
 
 /** The event a window's webview hears as it leaves the screen (Rust's
- *  `conceal_window`): what was only for this sitting — a "saved" note, a
- *  test's verdict — is dropped on it. */
+ *  `conceal_window`): what was only for this sitting — a "saved" note — is
+ *  dropped on it. */
 export const WINDOW_CLOSED = "window-closed";
 
 /**

@@ -324,10 +324,11 @@ export function Settings(): React.JSX.Element {
     void emit("confirm-attachments-changed", next); // live-update the popup
   };
 
-  // Factory reset: Rust deletes every per-user file and reloads every window
-  // in place (no relaunch — see reset_all_settings for why). This window
-  // comes back as the first-run welcome; `resetting` just keeps the buttons
-  // disabled until the reload lands.
+  // Factory reset: Rust deletes every per-user file and reloads the other
+  // windows in place, and this one reloads itself once it has the answer (no
+  // relaunch — see reset_all_settings for why of both). It comes back as the
+  // first-run welcome; `resetting` just keeps the buttons disabled until the
+  // reload lands.
   const resetAll = (): void => {
     setResetError(undefined);
     setResetting(true);
@@ -336,6 +337,7 @@ export function Settings(): React.JSX.Element {
         // Launch-at-login lives in the OS, not in a file — reset it too.
         await disable().catch(() => undefined);
         await invoke("reset_all_settings");
+        globalThis.location.reload();
       } catch (error) {
         log.error("factory reset failed", error);
         setResetError(t.prompts.failed(errorMessage(error).slice(0, 200)));

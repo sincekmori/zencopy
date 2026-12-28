@@ -28,7 +28,7 @@ exit /b %code%
 #
 # It covers every version that left a `version` file in the configuration
 # folder (0.14.0 and later; a folder without one is not touched). Between
-# those versions and this one, five things changed, and they are all this
+# those versions and this one, six things changed, and they are all this
 # script moves:
 #
 #   - rules.json is gone. Its rules ("overrides") are the folder's own now,
@@ -50,6 +50,15 @@ exit /b %code%
 #     beside settings.json, where settings.json kept it (userContext): the
 #     text is moved there. Where that file is there already, settings.json
 #     is left as it is.
+#   - The AI settings (ai-sdk-catalog.json) name their API keys, and the keys
+#     are in Credential Manager, where the file itself held them up to
+#     0.22.0. A key is kept under the name the settings window gives it -
+#     GOOGLE_API_KEY for the provider "google" - or under the next one that
+#     is free (GOOGLE_API_KEY_2) where that name stands for another key
+#     already. What the file says is said in the form this version reads:
+#     the providers and their models are tables, a gateway's backends are
+#     its routes, and a server that speaks OpenAI's API has the vendor
+#     "openai", called by Chat Completions, where it had one of its own.
 #
 # rules.json is deleted once what it says has been moved, and nothing is kept
 # of the files as they were. What is written is JSON as ZenCopy writes it:
@@ -60,6 +69,8 @@ $ErrorActionPreference = 'Stop'
 # Both the configuration and the settings store are in the roaming AppData.
 $config = Join-Path $env:APPDATA 'app.zencopy'
 $data = $config
+# What ZenCopy's keys go under in Credential Manager: the app's identifier.
+$service = 'app.zencopy'
 # The pre-installed prompts of this version, in the order of the quick slots.
 $builtins = @('zencopy-summarize', 'zencopy-explain', 'zencopy-translate', 'zencopy-polish', 'zencopy-custom')
 $kinds = @('text', 'image', 'files')
@@ -203,6 +214,364 @@ function Rename-In($list) {
     }
     return $renamed
 }
+
+# The AI settings, from here to the keys: what a JSON object says under a
+# name, and nothing where it does not say it, or is no object. The comma keeps
+# a list a list on its way out.
+function Get-Field($object, [string]$name) {
+    if ($object -isnot [System.Management.Automation.PSCustomObject] -or $name.Length -eq 0) {
+        return $null
+    }
+    $field = $object.PSObject.Properties[$name]
+    if ($null -eq $field) {
+        return $null
+    }
+    return ,$field.Value
+}
+
+# A table that keeps its order and tells names apart by case, as JSON does.
+function New-Table {
+    return New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::Ordinal)
+}
+
+# Say a thing in a table, unless there is nothing to say.
+function Set-Said($table, [string]$name, $value) {
+    if ($null -ne $value) {
+        $table[$name] = $value
+    }
+}
+
+# Whether the AI settings are as a version up to 0.22.0 wrote them, as far as
+# this script reads them.
+function Test-OldCatalog($catalog) {
+    $roles = Get-Field $catalog 'roles'
+    if ($roles -isnot [System.Management.Automation.PSCustomObject]) {
+        return $false
+    }
+    foreach ($role in $roles.PSObject.Properties) {
+        if ($role.Value -is [string]) {
+            continue
+        }
+        if ((Get-Field $role.Value 'provider') -isnot [string] -or (Get-Field $role.Value 'model') -isnot [string]) {
+            return $false
+        }
+    }
+    foreach ($provider in (Get-Field $catalog 'providers')) {
+        $models = Get-Field $provider 'models'
+        if ((Get-Field $provider 'id') -isnot [string] -or $models -isnot [array]) {
+            return $false
+        }
+        foreach ($model in $models) {
+            if ((Get-Field $model 'id') -isnot [string]) {
+                return $false
+            }
+        }
+        $gateway = Get-Field $provider 'gateway'
+        if ($null -eq $gateway) {
+            continue
+        }
+        $backends = Get-Field $gateway 'backends'
+        if ($backends -isnot [System.Management.Automation.PSCustomObject]) {
+            return $false
+        }
+        foreach ($backend in $backends.PSObject.Properties) {
+            if ((Get-Field $backend.Value 'vendor') -isnot [string] -or (Get-Field $backend.Value 'pathTemplate') -isnot [string]) {
+                return $false
+            }
+        }
+    }
+    return $true
+}
+
+# Where a provider is: its gateway, or what it says of its vendor's address.
+# A vendor that is only named says nothing of it, which is how Get-Field
+# reads a name.
+function Get-Place($provider) {
+    $gateway = Get-Field $provider 'gateway'
+    if ($null -ne $gateway) {
+        return $gateway
+    }
+    return Get-Field $provider 'vendor'
+}
+
+# The vendor of a provider without a gateway: the one it names, or its own
+# name.
+function Get-Vendor($provider) {
+    $vendor = Get-Field $provider 'vendor'
+    if ($vendor -is [string]) {
+        return $vendor
+    }
+    $id = Get-Field $vendor 'id'
+    if ($null -ne $id) {
+        return $id
+    }
+    return Get-Field $provider 'id'
+}
+
+# Which vendor speaks to a place now. A server that speaks OpenAI's API had a
+# vendor of its own, which called it by Chat Completions.
+function Set-Vendor($table, [string]$vendor) {
+    if ($vendor -ceq 'openai-compatible') {
+        $table['vendor'] = 'openai'
+        $table['api'] = 'chat'
+    } else {
+        $table['vendor'] = $vendor
+    }
+}
+
+# The headers, with the key's name where the key was to go.
+function Convert-Headers($headers, $key) {
+    if ($null -eq $headers) {
+        return $null
+    }
+    $said = New-Table
+    foreach ($header in $headers.PSObject.Properties) {
+        if ($header.Value -is [string]) {
+            $said[$header.Name] = $header.Value.Replace('{apiKey}', [string]$key)
+        } else {
+            $said[$header.Name] = '{env:' + (Get-Field $header.Value 'envVarName') + '}'
+        }
+    }
+    return $said
+}
+
+# The call settings: what was said to the vendor "openai-compatible", under
+# either of its two names, is said to the one that took its place.
+function Convert-Settings($settings) {
+    $options = Get-Field $settings 'providerOptions'
+    if ($null -eq $options) {
+        return $settings
+    }
+    $kept = New-Table
+    $camel = $null
+    $hyphened = $null
+    foreach ($option in $options.PSObject.Properties) {
+        if ($option.Name -ceq 'openaiCompatible') {
+            $camel = $option.Value
+        } elseif ($option.Name -ceq 'openai-compatible') {
+            $hyphened = $option.Value
+        } else {
+            $kept[$option.Name] = $option.Value
+        }
+    }
+    if ($null -ne $camel -or $null -ne $hyphened) {
+        $openai = New-Table
+        foreach ($from in @($hyphened, $camel, $kept['openai'])) {
+            if ($from -is [System.Management.Automation.PSCustomObject]) {
+                foreach ($option in $from.PSObject.Properties) {
+                    $openai[$option.Name] = $option.Value
+                }
+            }
+        }
+        $kept['openai'] = $openai
+    }
+    $all = New-Table
+    foreach ($setting in $settings.PSObject.Properties) {
+        $all[$setting.Name] = $setting.Value
+    }
+    $all['providerOptions'] = $kept
+    return $all
+}
+
+# What is said of each model. A provider that only named its models needs no
+# table any more: a role names its model itself, and the settings window
+# offers those of the vendor - as it does not where a table says which there
+# are.
+function Convert-Models($provider) {
+    $gateway = Get-Field $provider 'gateway'
+    $models = Get-Field $provider 'models'
+    $says = $false
+    foreach ($model in $models) {
+        foreach ($name in @('api', 'settings', 'cost')) {
+            if ($null -ne (Get-Field $model $name)) {
+                $says = $true
+            }
+        }
+    }
+    if ($null -eq $gateway -and -not $says) {
+        return $null
+    }
+    $table = New-Table
+    foreach ($model in $models) {
+        $said = New-Table
+        if ($null -eq $gateway) {
+            $vendor = Get-Vendor $provider
+        } else {
+            $backend = Get-Field $model 'backend'
+            if ($null -eq $backend) {
+                $backend = ''
+            }
+            $vendor = Get-Field (Get-Field (Get-Field $gateway 'backends') $backend) 'vendor'
+            $said['route'] = $backend
+            Set-Said $said 'slug' (Get-Field $model 'slug')
+        }
+        # The other vendors have one API, whatever it was called.
+        if ($vendor -ceq 'openai') {
+            Set-Said $said 'api' (Get-Field $model 'api')
+        }
+        Set-Said $said 'settings' (Convert-Settings (Get-Field $model 'settings'))
+        Set-Said $said 'cost' (Get-Field $model 'cost')
+        $table[(Get-Field $model 'id')] = $said
+    }
+    return $table
+}
+
+# A gateway's backends as the routes they are now.
+function Convert-Routes($gateway, $key) {
+    $routes = New-Table
+    foreach ($backend in (Get-Field $gateway 'backends').PSObject.Properties) {
+        $route = New-Table
+        Set-Vendor $route (Get-Field $backend.Value 'vendor')
+        $route['path'] = (Get-Field $backend.Value 'pathTemplate').Replace('{slug}', '{model}').Replace('{action}', '{method}')
+        Set-Said $route 'methods' (Get-Field $backend.Value 'actionMap')
+        Set-Said $route 'headers' (Convert-Headers (Get-Field $backend.Value 'headers') $key)
+        Set-Said $route 'query' (Get-Field $backend.Value 'query')
+        $routes[$backend.Name] = $route
+    }
+    return $routes
+}
+
+# A provider in the present form. $key is what it writes for its key, where
+# it has one.
+function Convert-Provider($provider, $key) {
+    $gateway = Get-Field $provider 'gateway'
+    $place = Get-Place $provider
+    $said = New-Table
+    if ($null -eq $gateway) {
+        Set-Vendor $said (Get-Vendor $provider)
+    }
+    Set-Said $said 'baseURL' (Get-Field $place 'baseURL')
+    Set-Said $said 'apiKey' $key
+    Set-Said $said 'headers' (Convert-Headers (Get-Field $place 'headers') $key)
+    Set-Said $said 'query' (Get-Field $place 'query')
+    if ($null -ne $gateway) {
+        $said['routes'] = Convert-Routes $gateway $key
+    }
+    Set-Said $said 'settings' (Convert-Settings (Get-Field $provider 'settings'))
+    Set-Said $said 'models' (Convert-Models $provider)
+    return $said
+}
+
+# The name the settings window gives a provider's key: ACME_API_KEY for
+# "acme".
+function Get-KeyName([string]$provider) {
+    $name = [regex]::Replace($provider.ToUpperInvariant(), '[^0-9A-Z]+', '_')
+    return ([regex]::Replace($name, '^_|_$', '')) + '_API_KEY'
+}
+
+# What a provider's key is written as now: the name it was stored under, or
+# the environment variable it was in. A vendor's own address takes no request
+# without a key, so there the settings window asks for one the file names.
+function Get-KeyRef($provider, $stored) {
+    if ($null -ne $stored) {
+        return '{env:' + $stored + '}'
+    }
+    $place = Get-Place $provider
+    $variable = Get-Field (Get-Field $place 'apiKey') 'envVarName'
+    if ($null -ne $variable) {
+        return '{env:' + $variable + '}'
+    }
+    if ($null -eq (Get-Field $place 'baseURL')) {
+        return '{env:' + (Get-KeyName (Get-Field $provider 'id')) + '}'
+    }
+    return $null
+}
+
+# Credential Manager, as ZenCopy reads and writes it: a generic credential
+# named <name>.<service>, with the name for its user and the key as UTF-16.
+$keyStore = @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace ZenCopy
+{
+    public static class Keys
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct Credential
+        {
+            public int Flags;
+            public int Type;
+            public string TargetName;
+            public string Comment;
+            public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+            public int CredentialBlobSize;
+            public IntPtr CredentialBlob;
+            public int Persist;
+            public int AttributeCount;
+            public IntPtr Attributes;
+            public string TargetAlias;
+            public string UserName;
+        }
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CredReadW(string target, int type, int flags, out IntPtr credential);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CredWriteW(ref Credential credential, int flags);
+
+        [DllImport("advapi32.dll")]
+        private static extern void CredFree(IntPtr credential);
+
+        // The key under a name: null where there is none.
+        public static string Read(string target)
+        {
+            IntPtr found;
+            if (!CredReadW(target, 1, 0, out found))
+            {
+                int error = Marshal.GetLastWin32Error();
+                if (error == 1168)
+                {
+                    return null;
+                }
+                throw new Win32Exception(error);
+            }
+            try
+            {
+                Credential credential = (Credential)Marshal.PtrToStructure(found, typeof(Credential));
+                byte[] blob = new byte[credential.CredentialBlobSize];
+                if (blob.Length > 0)
+                {
+                    Marshal.Copy(credential.CredentialBlob, blob, 0, blob.Length);
+                }
+                return Encoding.Unicode.GetString(blob);
+            }
+            finally
+            {
+                CredFree(found);
+            }
+        }
+
+        public static void Write(string target, string user, string key)
+        {
+            byte[] blob = Encoding.Unicode.GetBytes(key);
+            Credential credential = new Credential();
+            credential.Type = 1;
+            credential.TargetName = target;
+            credential.Comment = "";
+            credential.TargetAlias = "";
+            credential.UserName = user;
+            credential.Persist = 3;
+            credential.CredentialBlobSize = blob.Length;
+            credential.CredentialBlob = Marshal.AllocHGlobal(blob.Length);
+            try
+            {
+                Marshal.Copy(blob, 0, credential.CredentialBlob, blob.Length);
+                if (!CredWriteW(ref credential, 0))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(credential.CredentialBlob);
+            }
+        }
+    }
+}
+'@
 
 if (-not (Test-Path -LiteralPath (Join-Path $config 'version') -PathType Leaf)) {
     Stop-Unchanged "no version file in $config, so this is no configuration this script can migrate."
@@ -406,7 +775,78 @@ if ($null -ne $keptContext -and $keptContext.Value -is [string]) {
 }
 $settingsChanged = $kindsChanged -or $offRenamed -gt 0 -or $contextDropped
 
-if (-not $rulesThere -and -not $folderChanged -and -not $settingsChanged) {
+# The AI settings. A file that is no JSON, or whose providers are no list,
+# is not of the earlier form: it is ZenCopy's to read.
+$catalogFile = Join-Path $config 'ai-sdk-catalog.json'
+$catalog = Read-Object $catalogFile
+$newCatalog = $null
+# Each provider's key that stood in the file, and the name it goes under.
+$keys = New-Table
+if ($catalog.State -eq 'ok' -and (Get-Field $catalog.Value 'providers') -is [array]) {
+    if (-not (Test-OldCatalog $catalog.Value)) {
+        Stop-Unchanged 'ai-sdk-catalog.json is not as an earlier version wrote it. Mend it or remove it, then run this again.'
+    }
+    Add-Type -TypeDefinition $keyStore
+    $oldProviders = Get-Field $catalog.Value 'providers'
+    # A key goes under a name that stands for nothing yet, or for this very
+    # key. ZenCopy looks a name up among the environment variables before
+    # Credential Manager, so a key stored under the name of another would
+    # never be used.
+    $stands = New-Table
+    foreach ($provider in $oldProviders) {
+        $id = Get-Field $provider 'id'
+        $key = Get-Field (Get-Place $provider) 'apiKey'
+        if ($key -isnot [string] -or $key.Length -eq 0) {
+            continue
+        }
+        $first = Get-KeyName $id
+        $free = $null
+        # As the settings window numbers a name that is taken.
+        for ($number = 1; $number -le $oldProviders.Count + 1 -and $null -eq $free; $number++) {
+            $name = $first
+            if ($number -gt 1) {
+                $name = $first + '_' + $number
+            }
+            if (-not $stands.Contains($name)) {
+                $held = [System.Environment]::GetEnvironmentVariable($name)
+                if ([string]::IsNullOrEmpty($held)) {
+                    $held = [ZenCopy.Keys]::Read($name + '.' + $service)
+                }
+                $stands[$name] = $held
+            }
+            if ($null -eq $stands[$name] -or $stands[$name] -ceq $key) {
+                $free = $name
+            }
+        }
+        if ($null -eq $free) {
+            Stop-Unchanged "no name is free for the API key of the provider `"$id`"."
+        }
+        $stands[$free] = $key
+        $keys[$id] = @{ Name = $free; Value = $key }
+    }
+    $providers = New-Table
+    foreach ($provider in $oldProviders) {
+        $id = Get-Field $provider 'id'
+        $stored = $null
+        if ($keys.Contains($id)) {
+            $stored = $keys[$id].Name
+        }
+        $providers[$id] = Convert-Provider $provider (Get-KeyRef $provider $stored)
+    }
+    $roles = New-Table
+    foreach ($role in (Get-Field $catalog.Value 'roles').PSObject.Properties) {
+        if ($role.Value -is [string]) {
+            $roles[$role.Name] = $role.Value
+        } else {
+            $roles[$role.Name] = (Get-Field $role.Value 'provider') + ':' + (Get-Field $role.Value 'model')
+        }
+    }
+    $newCatalog = New-Table
+    $newCatalog['providers'] = $providers
+    $newCatalog['roles'] = $roles
+}
+
+if (-not $rulesThere -and -not $folderChanged -and -not $settingsChanged -and $null -eq $newCatalog) {
     Write-Host 'ZenCopy: nothing to migrate. This configuration is in the current shape.'
     exit 0
 }
@@ -425,6 +865,14 @@ if ($running.Count -gt 0) {
     $running | Wait-Process
 }
 try {
+    # The keys before the file that names them: where one cannot be stored,
+    # the file still holds them all, and a second run begins again.
+    if ($null -ne $newCatalog) {
+        foreach ($key in $keys.Values) {
+            [ZenCopy.Keys]::Write($key.Name + '.' + $service, $key.Name, $key.Value)
+        }
+        Write-Object $catalogFile $newCatalog
+    }
     # In this order, a second run finishes what a failed one began: the rules
     # join their list last, right before the file they come from is deleted.
     if ($settingsChanged) {
@@ -470,6 +918,12 @@ if ($kindsChanged) {
 }
 if ($null -ne $context) {
     Write-Host '  what you say of yourself (About you): now in user-context.md, beside settings.json'
+}
+if ($null -ne $newCatalog) {
+    Write-Host '  the AI settings (ai-sdk-catalog.json): now in the form this version reads'
+    foreach ($id in $keys.Keys) {
+        Write-Host "  the API key of `"$id`": now in Credential Manager, as $($keys[$id].Name)"
+    }
 }
 if ($running.Count -gt 0) {
     Write-Host 'ZenCopy was closed for this, and has been started again.'

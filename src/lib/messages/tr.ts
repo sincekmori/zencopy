@@ -144,10 +144,7 @@ export const tr: Messages = {
   },
   welcome: {
     title: "ZenCopy'ye hoş geldin",
-    start: "Bu anahtarla başla",
-    keyLabel: "Gemini API anahtarı",
-    keyHint: "Ücretsiz bir Gemini API anahtarı en hızlı yol — şuradan al:",
-    otherSetup: "Başka bir yolla kur",
+    start: "Başla",
   },
   trigger: {
     awaitingLogin:
@@ -258,28 +255,9 @@ export const tr: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "İstemlerin kullandığı sağlayıcı ve model.",
     disclosure:
       "Kopyaladığın her şey doğrudan yapılandırdığın sağlayıcıya gönderilir — ZenCopy'de aracı sunucu da telemetri de yok. API kullanımı ve maliyeti sana ait, AI çıktısı hatalı olabilir.",
-    provider: "Sağlayıcı",
-    providerCompatible: "OpenAI uyumlu",
-    baseUrl: "Taban URL",
-    model: "Model",
-    apiKey: "API anahtarı",
-    apiKeyHint: "Yalnızca bu cihazda saklanır.",
-    revealKeys: "API anahtarlarını göster",
-    freeKeyLink: "Ücretsiz API anahtarı al (Google AI Studio)",
-    test: "Sına",
-    testOk: "Bağlandı",
-    testUnreachable:
-      "Bağlantı başarısız. Model adını, API anahtarını, taban URL'yi ve ağı kontrol et.",
-    advancedHint:
-      "Yapılandırmayı doğrudan yaz — kurumsal ağ geçidi, aynı anda birden çok sağlayıcı veya istem başına model için.",
-    examplesLink: "Örnek yapılandırmalara bak",
-    invalidJson: "Geçersiz JSON.",
-    invalidSchema: "JSON geçerli ama geçerli bir yapılandırma değil. Ayrıntılar günlükte.",
-    saveFailed: "Kaydedilemedi. Ayrıntılar için günlüğe bak.",
-    invalidConfig: "ai-sdk-catalog.json dosyan geçersiz. Ayarlar'dan düzelt (AI → JSON).",
+    invalidConfig: "ai-sdk-catalog.json dosyan geçersiz. Ayarlar'dan düzelt (AI).",
     notConfigured: "Başlamak için Ayarlar'dan AI sağlayıcını yapılandır.",
   },
 };

@@ -48,7 +48,7 @@ ZenCopy's combination is what's rare:
 
 - **The conversation comes to you** — no hunting for a chat window; the first answer is automatic, the rest is yours to steer.
 - **Windows, macOS, and Linux**, one behavior.
-- **Your model, your rules** — any provider (OpenAI / Google / Anthropic / a corporate gateway / local Ollama); keys never leave your machine, and a free Gemini API key is enough to start.
+- **Your model, your rules** — any provider (OpenAI / Google / Anthropic / a gateway / local Ollama); keys never leave your machine, and a free Gemini API key is enough to start.
 - **Everything you copy** — text, images, and files, not just selected text.
   You can even talk to a screenshot.
 - **Rules you control** — which prompt runs is decided by declarative rules (capture kind, plus app / window / URL / length overrides), edited in the GUI or as a file.
@@ -104,7 +104,7 @@ Settings split into two layers:
   - `ai-sdk-catalog.json` — providers and **role → model** mapping.
     Only `default` is required.
     Each pre-installed prompt also answers to a role named by its id (`zencopy-summarize`, `zencopy-explain`, …): map one and that prompt runs on its own model, leave it out and the prompt runs as `default`.
-    API keys live inline in this local file (what the settings UI writes) and never leave your machine.
+    The file names each API key (`"apiKey": "{env:GOOGLE_API_KEY}"`) and does not hold it: the key is in the system keychain (Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux), under the app's identifier, and never leaves your machine.
   - `prompts/` — your prompt folder.
     Every `.md` file in it that opens with frontmatter, in subfolders or not, is a prompt: YAML frontmatter (`label`, optional `role`, `instructions`) + a Liquid prompt body.
     A prompt is known by where its file is, so no file states an id.
@@ -124,7 +124,7 @@ It runs the `git` on your computer for that, so a repository your git can read i
 A rule names a prompt by its path in its own folder (or a pre-installed prompt by its name), so the folder reads the same on everybody's disk.
 Its prompts appear under the folder's name, its rules run after their own — with several folders, in the order of the list, which is theirs to arrange — a rule they have no use for they turn off for themselves, and what runs when no rule matches stays theirs to choose.
 
-The Settings window covers the common setups (OpenAI / Google / Anthropic / any OpenAI-compatible endpoint such as Ollama); editing `ai-sdk-catalog.json` unlocks the rest — multiple providers, corporate gateways, per-role models.
+The Settings window covers the common setups — Google, OpenAI and Anthropic, any number of them side by side, and any server that speaks OpenAI's API at its own address, such as Ollama — and its **Edit as JSON** switch shows `ai-sdk-catalog.json` itself, for the rest: a gateway's config, a model per prompt.
 
 ## Privacy
 

@@ -73,10 +73,8 @@ export async function monthCostUsd(): Promise<number> {
   // around every prompt run — Rust hands back that month's lines and parses
   // no others.
   const month = currentMonth();
-  const [events, prices] = await Promise.all([
-    invoke<UsageEvent[]>("read_usage_stats", { month }),
-    modelCosts(),
-  ]);
+  const events = await invoke<UsageEvent[]>("read_usage_stats", { month });
+  const prices = await modelCosts(modelsOf(events));
   let sum = 0;
   for (const event of events) {
     if (event.model !== undefined && event.tokens) {
@@ -87,6 +85,11 @@ export async function monthCostUsd(): Promise<number> {
     }
   }
   return sum;
+}
+
+/** The models some runs were served by: what there are prices to ask for. */
+function modelsOf(events: readonly UsageEvent[]): string[] {
+  return events.flatMap((event) => (event.model === undefined ? [] : [event.model]));
 }
 
 /** RFC 4180 quoting, only when the value needs it. */
@@ -110,13 +113,11 @@ export type CostCsvIssue = "empty" | string[];
 export async function costCsv(): Promise<
   { csv: string; issue?: undefined } | { csv?: undefined; issue: CostCsvIssue }
 > {
-  const [events, prices] = await Promise.all([
-    invoke<UsageEvent[]>("read_usage_stats"),
-    modelCosts(),
-  ]);
+  const events = await invoke<UsageEvent[]>("read_usage_stats");
   if (events.length === 0) {
     return { issue: "empty" };
   }
+  const prices = await modelCosts(modelsOf(events));
   const rows = new Map<string, { month: string; model: string; cost: number }>();
   const unpriced = new Set<string>();
   for (const event of events) {

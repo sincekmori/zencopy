@@ -141,10 +141,7 @@ export const ar: Messages = {
   },
   welcome: {
     title: "مرحبًا بك في ZenCopy",
-    start: "ابدأ بهذا المفتاح",
-    keyLabel: "مفتاح Gemini API",
-    keyHint: "مفتاح Gemini API المجاني هو أسرع طريقة للبدء — احصل عليه من",
-    otherSetup: "الإعداد بطريقة أخرى",
+    start: "ابدأ",
   },
   trigger: {
     awaitingLogin:
@@ -253,27 +250,9 @@ export const ar: Messages = {
   },
   ai: {
     title: "الذكاء الاصطناعي",
-    hint: "المزوّد والنموذج اللذان تستخدمهما الموجّهات.",
     disclosure:
       "كل ما تنسخه يُرسل مباشرة إلى المزوّد الذي تحدده — ليس لدى ZenCopy خادم وسيط ولا قياس عن بُعد. استخدام الـ API وتكاليفه عليك، وقد تكون مخرجات الذكاء الاصطناعي خاطئة.",
-    provider: "المزوّد",
-    providerCompatible: "متوافق مع OpenAI",
-    baseUrl: "عنوان URL الأساسي",
-    model: "النموذج",
-    apiKey: "مفتاح API",
-    apiKeyHint: "يُحفظ محليًا على هذا الجهاز.",
-    revealKeys: "إظهار مفاتيح API",
-    freeKeyLink: "احصل على مفتاح API مجاني (Google AI Studio)",
-    test: "اختبار",
-    testOk: "متصل",
-    testUnreachable: "فشل الاتصال. تحقق من اسم النموذج ومفتاح API وعنوان URL الأساسي والشبكة.",
-    advancedHint: "اكتب الإعدادات مباشرة — لبوابة شركة، أو عدة مزوّدين معًا، أو نموذج لكل موجّه.",
-    examplesLink: "عرض أمثلة الإعداد",
-    invalidJson: "JSON غير صالح.",
-    invalidSchema: "JSON صحيح لكنه ليس إعدادًا صالحًا. التفاصيل في السجل.",
-    saveFailed: "فشل الحفظ. راجع السجل للتفاصيل.",
-    invalidConfig:
-      "ملف ai-sdk-catalog.json لديك غير صالح. صحّحه من الإعدادات (الذكاء الاصطناعي ← JSON).",
+    invalidConfig: "ملف ai-sdk-catalog.json لديك غير صالح. صحّحه من الإعدادات (الذكاء الاصطناعي).",
     notConfigured: "اضبط مزوّد الذكاء الاصطناعي من الإعدادات للبدء.",
   },
 };

@@ -144,10 +144,7 @@ export const pl: Messages = {
   },
   welcome: {
     title: "Witaj w ZenCopy",
-    start: "Zacznij z tym kluczem",
-    keyLabel: "Klucz API Gemini",
-    keyHint: "Darmowy klucz API Gemini to najszybsza droga — zdobądź go na",
-    otherSetup: "Skonfiguruj inaczej",
+    start: "Zacznij",
   },
   trigger: {
     awaitingLogin:
@@ -258,29 +255,9 @@ export const pl: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "Dostawca i model używane przez prompty.",
     disclosure:
       "To, co kopiujesz, trafia bezpośrednio do skonfigurowanego dostawcy — ZenCopy nie ma serwera pośredniczącego ani telemetrii. Użycie API i jego koszty są po twojej stronie, a odpowiedzi AI mogą być błędne.",
-    provider: "Dostawca",
-    providerCompatible: "Zgodny z OpenAI",
-    baseUrl: "Bazowy URL",
-    model: "Model",
-    apiKey: "Klucz API",
-    apiKeyHint: "Przechowywany lokalnie na tym urządzeniu.",
-    revealKeys: "Pokaż klucze API",
-    freeKeyLink: "Zdobądź darmowy klucz API (Google AI Studio)",
-    test: "Testuj",
-    testOk: "Połączono",
-    testUnreachable:
-      "Połączenie nie powiodło się. Sprawdź nazwę modelu, klucz API, bazowy URL i sieć.",
-    advancedHint:
-      "Zapisz konfigurację bezpośrednio — dla firmowej bramy, kilku dostawców naraz lub osobnego modelu na prompt.",
-    examplesLink: "Zobacz przykładowe konfiguracje",
-    invalidJson: "Nieprawidłowy JSON.",
-    invalidSchema: "JSON poprawny, ale to nie jest prawidłowa konfiguracja. Szczegóły w logu.",
-    saveFailed: "Zapis nie powiódł się. Szczegóły w logu.",
-    invalidConfig:
-      "Twój ai-sdk-catalog.json jest nieprawidłowy. Popraw go w Ustawieniach (AI → JSON).",
+    invalidConfig: "Twój ai-sdk-catalog.json jest nieprawidłowy. Popraw go w Ustawieniach (AI).",
     notConfigured: "Aby zacząć, skonfiguruj dostawcę AI w Ustawieniach.",
   },
 };

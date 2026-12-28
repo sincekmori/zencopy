@@ -145,10 +145,7 @@ export const ja: Messages = {
   },
   welcome: {
     title: "ZenCopy へようこそ",
-    start: "このキーではじめる",
-    keyLabel: "Gemini API キー",
-    keyHint: "無料の Gemini API キーがいちばんの近道です。取得はこちら:",
-    otherSetup: "別の方法で設定する",
+    start: "はじめる",
   },
   trigger: {
     awaitingLogin:
@@ -260,29 +257,9 @@ export const ja: Messages = {
   },
   ai: {
     title: "AI",
-    hint: "プロンプトに使うプロバイダーとモデル。",
     disclosure:
       "コピーした内容は、設定したプロバイダーへ直接送信されます。ZenCopy に中継サーバーやテレメトリはありません。API の利用料は自己負担で、AI の出力は誤りを含むことがあります。",
-    provider: "プロバイダー",
-    providerCompatible: "OpenAI 互換",
-    baseUrl: "ベース URL",
-    model: "モデル",
-    apiKey: "API キー",
-    apiKeyHint: "この端末にローカル保存されます。",
-    revealKeys: "API キーを表示",
-    freeKeyLink: "無料の API キーを取得（Google AI Studio）",
-    test: "テスト",
-    testOk: "接続できました",
-    testUnreachable:
-      "接続できませんでした。モデル名・API キー・ベース URL・ネットワークを確認してください。",
-    advancedHint:
-      "設定を直接記述します。社内ゲートウェイ、複数プロバイダーの併用、プロンプトごとのモデル指定はこちらから。",
-    examplesLink: "設定例を見る",
-    invalidJson: "JSON が不正です。",
-    invalidSchema:
-      "JSON としては正しいものの、設定の形式に合っていません。詳細はログを確認してください。",
-    saveFailed: "保存に失敗しました。詳細はログを確認してください。",
-    invalidConfig: "ai-sdk-catalog.json が不正です。設定の AI（JSON）で修正してください。",
+    invalidConfig: "ai-sdk-catalog.json が不正です。設定の AI で修正してください。",
     notConfigured: "設定で AI プロバイダーを構成してください。",
   },
 };

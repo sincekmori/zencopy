@@ -33,8 +33,7 @@ mod windows;
 use crate::attachments::read_capture_files;
 use crate::capture::{build_capture_payload, source_preview};
 use crate::config::{
-    STORE_FILE, config_base, read_catalog, read_user_context, reset_all_settings, store_value,
-    write_catalog, write_user_context,
+    STORE_FILE, config_base, read_user_context, reset_all_settings, store_value, write_user_context,
 };
 use crate::folders::{
     add_prompt_folder, add_prompt_repository, make_prompt_folder_at, move_prompt_folder,
@@ -343,6 +342,7 @@ pub fn run() {
         )
         .plugin(crate::windows::stay_on_app_pages())
         .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_ai_sdk_catalog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -351,8 +351,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            read_catalog,
-            write_catalog,
             read_user_context,
             write_user_context,
             read_capture_files,
@@ -846,10 +844,11 @@ mod ts_mirror_tests {
     }
 
     /// A run that finds no role of its prompt's own mapped ends at
-    /// DEFAULT_ROLE, and the frontend holds every config to mapping one role
-    /// (REQUIRED_ROLES in llm.ts). The two must be the same role: named
-    /// differently, a config would pass validation and leave every
-    /// pre-installed prompt without a model.
+    /// DEFAULT_ROLE, and the settings library holds every config to mapping
+    /// one role (DEFAULT_ROLE in llm.ts, which the compiler holds to the
+    /// library's). The two must be the same role: named differently, a config
+    /// would pass for ready and leave every pre-installed prompt without a
+    /// model.
     #[test]
     fn default_role_matches_the_frontend() {
         use crate::prompts::DEFAULT_ROLE;
@@ -857,9 +856,42 @@ mod ts_mirror_tests {
 
         assert!(
             LLM_TS.contains(&format!(
-                "export const REQUIRED_ROLES = [\"{DEFAULT_ROLE}\"] as const;"
+                "export const DEFAULT_ROLE = \"{DEFAULT_ROLE}\" satisfies"
             )),
-            "llm.ts must require the role Rust's prompts fall back to ({DEFAULT_ROLE})"
+            "llm.ts must name the role Rust's prompts fall back to ({DEFAULT_ROLE})"
+        );
+    }
+
+    /// The AI settings screen is one library in two halves, released together
+    /// under one version: the npm package, and its plugin, the crate. An app
+    /// keeps both on the same minor version: one half moved past the other's
+    /// would build, and fail where the page asks the plugin for what it has
+    /// not.
+    #[test]
+    fn the_two_halves_of_the_settings_library_are_of_one_minor_version() {
+        const CARGO_LOCK: &str = include_str!("../Cargo.lock");
+        const BUN_LOCK: &str = include_str!("../../bun.lock");
+
+        /// The major and minor numbers a version starts with.
+        fn minor(version: &str) -> Option<(&str, &str)> {
+            let mut numbers = version.split('.');
+            Some((numbers.next()?, numbers.next()?))
+        }
+
+        let plugin = CARGO_LOCK
+            .lines()
+            .skip_while(|line| *line != "name = \"tauri-plugin-ai-sdk-catalog\"")
+            .nth(1)
+            .and_then(|line| line.strip_prefix("version = \""))
+            .and_then(minor)
+            .expect("Cargo.lock holds the plugin");
+        let package = BUN_LOCK
+            .split_once("[\"ai-sdk-catalog-settings@")
+            .and_then(|(_, version)| minor(version))
+            .expect("bun.lock holds the package");
+        assert_eq!(
+            plugin, package,
+            "the plugin and the npm package are of different minor versions"
         );
     }
 

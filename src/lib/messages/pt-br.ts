@@ -144,10 +144,7 @@ export const ptBR: Messages = {
   },
   welcome: {
     title: "Boas-vindas ao ZenCopy",
-    start: "Começar com esta chave",
-    keyLabel: "Chave de API do Gemini",
-    keyHint: "Uma chave de API gratuita do Gemini é o caminho mais rápido — obtenha em",
-    otherSetup: "Configurar de outro jeito",
+    start: "Começar",
   },
   trigger: {
     awaitingLogin:
@@ -259,28 +256,9 @@ export const ptBR: Messages = {
   },
   ai: {
     title: "IA",
-    hint: "O provedor e o modelo usados pelos prompts.",
     disclosure:
       "O que você copia é enviado diretamente ao provedor que você configurar — o ZenCopy não tem servidor intermediário nem telemetria. O uso da API e seus custos são seus, e a saída da IA pode estar errada.",
-    provider: "Provedor",
-    providerCompatible: "Compatível com OpenAI",
-    baseUrl: "URL base",
-    model: "Modelo",
-    apiKey: "Chave de API",
-    apiKeyHint: "Armazenada localmente neste dispositivo.",
-    revealKeys: "Mostrar chaves de API",
-    freeKeyLink: "Obter uma chave de API gratuita (Google AI Studio)",
-    test: "Testar",
-    testOk: "Conectado",
-    testUnreachable:
-      "Falha na conexão. Verifique o nome do modelo, a chave de API, a URL base e a rede.",
-    advancedHint:
-      "Escreva a configuração diretamente — para um gateway corporativo, vários provedores ao mesmo tempo ou um modelo por prompt.",
-    examplesLink: "Ver exemplos de configuração",
-    invalidJson: "JSON inválido.",
-    invalidSchema: "JSON válido, mas não é uma configuração válida. Os detalhes estão no log.",
-    saveFailed: "Falha ao salvar. Veja o log para detalhes.",
-    invalidConfig: "Seu ai-sdk-catalog.json é inválido. Corrija em Configurações (IA → JSON).",
+    invalidConfig: "Seu ai-sdk-catalog.json é inválido. Corrija em Configurações (IA).",
     notConfigured: "Configure seu provedor de IA nas Configurações para começar.",
   },
 };
