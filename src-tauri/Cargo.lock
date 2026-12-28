@@ -795,9 +795,9 @@ dependencies = [
 
 [[package]]
 name = "copycopy"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33d5a23a9e6fb983c78a3771418af76fa9f22835608acc3844d7b8c8987a36c3"
+checksum = "5fb66487428c13aaf06595839a07e159f38085a7e397a88c8dde3803ec0385c7"
 dependencies = [
  "clipboard-rs",
  "dispatch2",
@@ -6761,9 +6761,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.10.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
