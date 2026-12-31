@@ -857,9 +857,9 @@ dependencies = [
 
 [[package]]
 name = "copycopy"
-version = "0.5.1"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5fb66487428c13aaf06595839a07e159f38085a7e397a88c8dde3803ec0385c7"
+checksum = "c74bf522c6ea681c6b5fe67d388eff60bfd940b53b5521e01e5d3e3eadc7701e"
 dependencies = [
  "clipboard-rs",
  "dispatch2",
