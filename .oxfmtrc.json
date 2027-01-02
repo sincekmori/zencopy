@@ -1,6 +1,5 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["CLAUDE.md"],
   "overrides": [
     {
       "files": ["site/**/*.mdx"],

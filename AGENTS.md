@@ -9,7 +9,6 @@ See [README.md](README.md) for the product overview.
 This file is for what reading the source does not tell: the commands, the decisions made outside the code, and what has tripped a change before.
 How a part works is said in its source and the comments there, and is not repeated here — a note that only restates the code does not belong.
 The docs site has notes of its own in [site/AGENTS.md](site/AGENTS.md).
-An `AGENTS.md` has a `CLAUDE.md` beside it that says `@AGENTS.md` and nothing more, which is how Claude Code comes to read it.
 
 ## Checks (mirror CI)
 
