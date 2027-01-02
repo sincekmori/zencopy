@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="499" height="388" viewBox="0 0 499 388" lang="ja">
+<style>foreignObject{overflow:visible}p{margin:0;font:12px/16px system-ui,sans-serif;white-space:pre-wrap}</style>
+<clipPath id="window"><rect x="0" y="0" width="499" height="388" rx="8"/></clipPath>
+<g clip-path="url(#window)">
+<rect x="0" y="0" width="499" height="388" fill="#f3f3f3"/>
+<g transform="translate(7 6) scale(0.03125)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ZenCopy app icon">
+  <title>ZenCopy</title>
+  <rect width="512" height="512" rx="114" fill="#18181B"/>
+  <g class="zc-mark" transform="translate(29 28) scale(19)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.22 3.39A6.5 6.5 0 0 0 3.89 11.72"/>
+    <path d="M20.32 10.77A6.5 6.5 0 1 0 20.32 18.23"/>
+  </g>
+</svg></g>
+<foreignObject x="27" y="1" width="300" height="26"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:26px;white-space:nowrap;">ZenCopy セットアップ</p></foreignObject>
+<path d="M379 13.5h10M471 8.5l10 10m0-10l-10 10" stroke="#000"/>
+<path d="M425.5 9.5h9v9h-9z" fill="none" stroke="#bcbcbc"/>
+<g transform="translate(1 26)">
+<rect x="0" y="0" width="497" height="361" fill="#f0f0f0"/>
+<rect x="250.5" y="327.5" width="75" height="22" rx="4" fill="#fdfdfd" stroke="#d0d0d0"/><foreignObject x="250" y="327" width="76" height="23"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:23px;white-space:nowrap;text-align:center;color:#a0a0a0">&lt; 戻る(B)</p></foreignObject>
+<rect x="324.5" y="327.5" width="75" height="22" rx="4" fill="#fdfdfd" stroke="#0078d4"/><foreignObject x="324" y="327" width="76" height="23"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:23px;white-space:nowrap;text-align:center;">次へ(N) ></p></foreignObject>
+<rect x="410.5" y="327.5" width="75" height="22" rx="4" fill="#fdfdfd" stroke="#d0d0d0"/><foreignObject x="410" y="327" width="76" height="23"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:23px;white-space:nowrap;text-align:center;color:#a0a0a0">キャンセル</p></foreignObject>
+<rect x="8" y="314" width="484" height="1" fill="#a0a0a0"/>
+<rect x="0" y="57" width="512" height="1" fill="#a0a0a0"/>
+<foreignObject x="8" y="305" width="484" height="16"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:16px;white-space:nowrap;width:max-content;padding-right:4px;background:#f0f0f0;color:#a0a0a0">© 2026 Shinsuke Mori</p></foreignObject>
+<rect x="0" y="0" width="499" height="57" fill="#fff"/>
+<foreignObject x="15" y="8" width="421" height="17"><p xmlns="http://www.w3.org/1999/xhtml" style="font-weight:700">インストールの完了</p></foreignObject>
+<foreignObject x="22" y="26" width="413" height="26"><p xmlns="http://www.w3.org/1999/xhtml" style="">インストールに成功しました。</p></foreignObject>
+<g transform="translate(451 13) scale(0.052734375)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ZenCopy app icon">
+  <title>ZenCopy</title>
+  <rect width="512" height="512" rx="114" fill="#18181B"/>
+  <g class="zc-mark" transform="translate(29 28) scale(19)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.22 3.39A6.5 6.5 0 0 0 3.89 11.72"/>
+    <path d="M20.32 10.77A6.5 6.5 0 1 0 20.32 18.23"/>
+  </g>
+</svg></g>
+<rect x="22" y="73" width="451" height="227" fill="#f0f0f0"/>
+<rect x="24.5" y="116.5" width="89" height="22" rx="4" fill="#fdfdfd" stroke="#d0d0d0"/><foreignObject x="24" y="116" width="90" height="23"><p xmlns="http://www.w3.org/1999/xhtml" style="line-height:23px;white-space:nowrap;text-align:center;">詳細を表示(D)</p></foreignObject>
+<rect x="22.5" y="90.5" width="450" height="17" fill="#06b025" stroke="#bcbcbc"/>
+<foreignObject x="22" y="73" width="451" height="17"><p xmlns="http://www.w3.org/1999/xhtml" style="">完了</p></foreignObject>
+</g>
+</g>
+<rect x="0.5" y="0.5" width="498" height="387" rx="8" fill="none" stroke="#8a9a9f"/>
+</svg>

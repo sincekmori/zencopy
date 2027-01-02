@@ -735,6 +735,55 @@ mod ts_mirror_tests {
         }
     }
 
+    /// The Windows installer speaks every language the app does
+    /// (`bundle.windows.nsis.languages`), and English — the first — to a
+    /// Windows in none of them. What Tauri has no messages of its own for also
+    /// takes a file in nsis/: without one the build only warns, and the
+    /// installer shows blanks.
+    #[test]
+    fn the_windows_installer_speaks_every_locale() {
+        use crate::tray::{Locale, locale_from_tag};
+        const CONF: &str = include_str!("../tauri.conf.json");
+        let conf: serde_json::Value = serde_json::from_str(CONF).expect("valid JSON");
+        let languages: Vec<&str> = conf["bundle"]["windows"]["nsis"]["languages"]
+            .as_array()
+            .expect("the installer's languages")
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        assert_eq!(languages.first(), Some(&"English"));
+        for code in frontend_locales() {
+            // As NSIS names them; Windows has two Spanishes.
+            let names: &[&str] = match locale_from_tag(code) {
+                Locale::Ar => &["Arabic"],
+                Locale::De => &["German"],
+                Locale::En => &["English"],
+                Locale::Es => &["Spanish", "SpanishInternational"],
+                Locale::Fa => &["Farsi"],
+                Locale::Fr => &["French"],
+                Locale::He => &["Hebrew"],
+                Locale::Id => &["Indonesian"],
+                Locale::It => &["Italian"],
+                Locale::Ja => &["Japanese"],
+                Locale::Ko => &["Korean"],
+                Locale::Pl => &["Polish"],
+                Locale::PtBr => &["PortugueseBR"],
+                Locale::Ru => &["Russian"],
+                Locale::Th => &["Thai"],
+                Locale::Tr => &["Turkish"],
+                Locale::Vi => &["Vietnamese"],
+                Locale::ZhHans => &["SimpChinese"],
+                Locale::ZhHant => &["TradChinese"],
+            };
+            for name in names {
+                assert!(
+                    languages.contains(name),
+                    "tauri.conf.json must list {name} for '{code}'"
+                );
+            }
+        }
+    }
+
     /// A Chinese tag that names no script goes Traditional by the same
     /// subtags on both sides, or the tray and the windows would disagree
     /// about which Chinese a region reads.

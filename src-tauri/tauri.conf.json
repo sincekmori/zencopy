@@ -84,7 +84,33 @@
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "installerHooks": "nsis/hooks.nsh"
+        "installerHooks": "nsis/hooks.nsh",
+        "languages": [
+          "English",
+          "Arabic",
+          "German",
+          "Spanish",
+          "SpanishInternational",
+          "Farsi",
+          "French",
+          "Hebrew",
+          "Indonesian",
+          "Italian",
+          "Japanese",
+          "Korean",
+          "Polish",
+          "PortugueseBR",
+          "Russian",
+          "Thai",
+          "Turkish",
+          "Vietnamese",
+          "TradChinese",
+          "SimpChinese"
+        ],
+        "customLanguageFiles": {
+          "Indonesian": "nsis/Indonesian.nsh",
+          "Thai": "nsis/Thai.nsh"
+        }
       }
     },
     "icon": [

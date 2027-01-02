@@ -20,7 +20,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "screenshot": "bun scripts/screenshot.ts",
-    "demo-video": "bun scripts/demo-video.ts"
+    "demo-video": "bun scripts/demo-video.ts",
+    "installer-pictures": "bun scripts/installer-pictures.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

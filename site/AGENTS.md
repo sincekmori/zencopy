@@ -28,5 +28,5 @@ Start the dev server in the background, or the shell never comes back: `bun run 
   English itself keeps auto-generated slugs — renaming an English heading is supposed to ripple, and `starlight-links-validator` fails the site build at every stale anchor until the translations and links catch up.
 - **A capture of another company's screen is unaltered**: resizing is the only edit allowed — no cropping, no annotation — so any "press here" goes into the prose.
   Microsoft's are credited with its own sentence, which `<MicrosoftScreenshot />` carries under each capture.
-  The captures need no retake per release (the text beside the installer's says the version shown may be older); retake the AI Studio ones, in every language AI Studio offers, when its screens change.
+  The captures need no retake per release; retake the AI Studio ones, in every language AI Studio offers, when its screens change.
 - Every picture and video of the docs is light theme only.

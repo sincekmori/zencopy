@@ -39,11 +39,13 @@ export const INK = "#18181B";
 export const SLATE = "#F1F5F9";
 const WHITE = "#FFFFFF";
 
-const ICON_GRID = 512;
+/** The app icon is drawn in a 512-unit square. */
+export const ICON_GRID = 512;
 
 type Attrs = Record<string, string | number | undefined>;
 
-const escapeAttr = (value: string | number): string =>
+/** A value as an SVG spells it, in an attribute or as text. */
+export const escapeAttr = (value: string | number): string =>
   String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
 /** ` name="value"` for each defined entry, in the object's order. */
