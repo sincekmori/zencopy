@@ -6,10 +6,11 @@
 // here. The words are set in the reader's own font, which keeps a picture to a
 // few KB and sharp at any size.
 //
-// Usage: bun run installer-pictures
-// Writes site/public/<locale>/screenshots/win-installer-<page>.svg for the
-// locales whose docs show the installer. Run it again when its pages change:
-// its settings in tauri.conf.json, or the wording Tauri gives it.
+// Usage: bun run installer-pictures [--locale <code>]
+// Writes site/public/<locale>/screenshots/win-installer-<page>.svg for every
+// locale (in about a minute), or the one named. Run it again when the
+// installer's pages change: its settings in tauri.conf.json, or the wording
+// Tauri gives it.
 //
 // Prerequisites: `bun run icons` once, and Linux with the system libraries the
 // app builds with (.github/workflows/ci.yml) and what Debian and Ubuntu call
@@ -21,20 +22,41 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
+  symlink,
   truncate,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { escapeAttr, ICON_GRID, iconSvg } from "../src/lib/brand.ts";
+import { type Locale, localeDir } from "../src/lib/messages/index.ts";
+import { localesMatching, ROOT, takeFlag } from "./harness-driver.ts";
 
-const ROOT = join(import.meta.dirname, "..");
-
-/** The locales whose docs show the installer, each with NSIS's name for its
- *  language. (A right-to-left one would need the window's bar turned round.) */
-const LANGUAGES = { ja: "Japanese" };
+/** NSIS's name for each locale's language. */
+const LANGUAGES: Record<Locale, string> = {
+  ar: "Arabic",
+  de: "German",
+  en: "English",
+  es: "SpanishInternational",
+  fa: "Farsi",
+  fr: "French",
+  he: "Hebrew",
+  id: "Indonesian",
+  it: "Italian",
+  ja: "Japanese",
+  ko: "Korean",
+  pl: "Polish",
+  "pt-BR": "PortugueseBR",
+  ru: "Russian",
+  th: "Thai",
+  tr: "Turkish",
+  vi: "Vietnamese",
+  "zh-Hans": "SimpChinese",
+  "zh-Hant": "TradChinese",
+};
 /** The pages, in the order "Next" goes through them. */
 const PAGES = ["welcome", "location", "complete", "finish"];
 
@@ -136,18 +158,23 @@ const label = (box: Box, text: string, style = ""): string =>
 const icon = (x: number, y: number, size: number): string =>
   `<g transform="translate(${x} ${y}) scale(${size / ICON_GRID})">${iconSvg()}</g>`;
 
-function drawButton(control: Control): string {
+function drawButton(control: Control, rtl: boolean): string {
   const { x, y, width, height, kind, enabled, checked, text } = control;
   if (kind === BUTTON.group) {
     const frame = { x, y: y + 7, width, height: height - 7 };
-    const name = { x: x + 9, y, width, height: 16 };
+    const name = { x: x + 9, y, width: width - 18, height: 16 };
     return (
       outlined(frame, 'fill="none" stroke="#dcdcdc"') +
       label(name, text, `width:max-content;padding:0 3px;background:${GROUND}`)
     );
   }
   if (kind === BUTTON.checkbox) {
-    const box = { x, y: y + Math.round((height - 13) / 2), width: 13, height: 13 };
+    const box = {
+      x: rtl ? x + width - 13 : x,
+      y: y + Math.round((height - 13) / 2),
+      width: 13,
+      height: 13,
+    };
     return (
       outlined(
         box,
@@ -158,7 +185,7 @@ function drawButton(control: Control): string {
       (checked
         ? `<path d="M${box.x + 3.5} ${box.y + 6.5}l2.2 2.3 4.3-4.6" fill="none" stroke="#fff"/>`
         : "") +
-      label({ ...control, x: x + 18, width: width - 18 }, text)
+      label({ ...control, x: rtl ? x : x + 18, width: width - 18 }, text)
     );
   }
   const edge = enabled && kind === BUTTON.default ? ACCENT : "#d0d0d0";
@@ -185,13 +212,13 @@ function drawStatic(control: Control): string {
   }
   if (!enabled) {
     return label(
-      { ...control, height: 16 },
+      { x: x - 4, y, width: width + 8, height: 16 },
       text,
-      `width:max-content;padding-right:4px;background:${GROUND};color:${GRAY}`,
+      `width:max-content;padding:0 4px;background:${GROUND};color:${GRAY}`,
     );
   }
   if (id === HEADING_ID) {
-    return words(control, text, "font-size:16px;line-height:20px;font-weight:700");
+    return words(control, text, "font-size:16px;font-weight:700");
   }
   return words(
     control,
@@ -200,14 +227,14 @@ function drawStatic(control: Control): string {
   );
 }
 
-function draw(control: Control): string {
+function draw(control: Control, rtl: boolean): string {
   switch (control.type) {
     case "#32770": {
       // A page of its own ground covers the head it has no use for.
       return rect(control, `fill="${control.x === 0 ? "#fff" : GROUND}"`);
     }
     case "Button": {
-      return drawButton(control);
+      return drawButton(control, rtl);
     }
     case "Edit": {
       return (
@@ -216,7 +243,7 @@ function draw(control: Control): string {
         label(
           { ...control, x: control.x + 4, y: control.y + 3, height: control.height - 6 },
           control.text,
-          `width:max-content;background:${ACCENT};color:#fff`,
+          `direction:ltr;width:max-content;margin-right:auto;background:${ACCENT};color:#fff`,
         )
       );
     }
@@ -233,28 +260,35 @@ function draw(control: Control): string {
 }
 
 /** A page in its window. */
-function pictureOf([shown, ...controls]: Control[], locale: string): string {
+function pictureOf([shown, ...controls]: Control[], locale: Locale): string {
+  const direction = localeDir(locale);
+  // 9 points where NSIS names a font of the language's own, and 8 elsewhere.
+  const fontSize = /^(?:ja|ko|zh)/u.test(locale) ? 12 : 11;
   const across = (value: number): number => Math.round((value * WIDTH) / shown.width);
   const down = (value: number): number => Math.round((value * HEIGHT) / shown.height);
   const body = controls
-    .filter((control) => control.id !== FOOT_TWIN_ID)
+    // The icon in a page's head has no size in a right-to-left window.
+    .filter((control) => control.id !== FOOT_TWIN_ID && control.width > 0)
     .map((control) =>
-      draw({
-        ...control,
-        x: across(control.x),
-        y: down(control.y),
-        width: across(control.width),
-        height: down(control.height),
-      }),
+      draw(
+        {
+          ...control,
+          x: across(control.x),
+          y: down(control.y),
+          width: across(control.width),
+          height: down(control.height),
+        },
+        direction === "rtl",
+      ),
     );
   const outer = { x: 0, y: 0, width: WIDTH + 2, height: BAR + HEIGHT + 1 };
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${outer.width}" height="${outer.height}" viewBox="0 0 ${outer.width} ${outer.height}" lang="${locale}">
-<style>foreignObject{overflow:visible}p{margin:0;font:12px/16px system-ui,sans-serif;white-space:pre-wrap}</style>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${outer.width}" height="${outer.height}" viewBox="0 0 ${outer.width} ${outer.height}" lang="${locale}" direction="${direction}">
+<style>foreignObject{overflow:visible}p{margin:0;font:${fontSize}px/1.3 system-ui,sans-serif;white-space:pre-wrap}</style>
 <clipPath id="window">${rect(outer, 'rx="8"')}</clipPath>
 <g clip-path="url(#window)">
 ${rect(outer, 'fill="#f3f3f3"')}
 ${icon(7, 6, 16)}
-${label({ x: 27, y: 1, width: 300, height: BAR }, shown.text.trim())}
+${label({ x: 27, y: 1, width: 330, height: BAR }, shown.text.trim())}
 <path d="M379 13.5h10M471 8.5l10 10m0-10l-10 10" stroke="#000"/>
 <path d="M425.5 9.5h9v9h-9z" fill="none" stroke="#bcbcbc"/>
 <g transform="translate(1 ${BAR})">
@@ -267,18 +301,53 @@ ${outlined(outer, 'rx="8" fill="none" stroke="#8a9a9f"')}
 `;
 }
 
-/** The pages of the installer a release would show in `language`. */
-async function readPages(language: string, work: string): Promise<Control[][]> {
-  const release = join(work, TARGET, "release");
-  const reader = join(work, "pages.exe");
-  const controls = join(work, "controls.tsv");
-  await mkdir(release, { recursive: true });
-  await run("x86_64-w64-mingw32-gcc", [
-    "-municode",
-    join(import.meta.dirname, "installer-pictures", "pages.c"),
-    "-o",
-    reader,
+const locales = localesMatching(takeFlag(process.argv.slice(2), "--locale"));
+
+/** Where the run keeps what it makes, and what every installer is opened with:
+ *  the program that reads it, and a Wine in which nothing is installed. */
+const work = await mkdtemp(join(tmpdir(), "zencopy-installer-"));
+const reader = join(work, "pages.exe");
+const freshWine = join(work, "wine");
+
+/** Runs a command of Wine's in `prefix`, with nothing of this environment,
+ *  under which its server can abort. Each screen is numbered from `screen`. */
+async function wine(prefix: string, screen: number, command: string[]): Promise<void> {
+  const env = {
+    PATH: process.env["PATH"],
+    HOME: work,
+    LC_ALL: "C.UTF-8",
+    WINEPREFIX: prefix,
+    WINEDEBUG: "-all",
+    WINEDLLOVERRIDES: "mscoree,mshtml=",
+  };
+  try {
+    await run("xvfb-run", ["-n", String(screen), "-a", "wine", ...command], { env });
+  } finally {
+    // It outlives the program, and its files are about to be copied or go.
+    await run("wineserver", ["-w"], { env });
+  }
+}
+
+async function prepare(): Promise<void> {
+  await Promise.all([
+    run("x86_64-w64-mingw32-gcc", [
+      "-municode",
+      join(import.meta.dirname, "installer-pictures", "pages.c"),
+      "-o",
+      reader,
+    ]),
+    wine(freshWine, 100, ["wineboot", "-i"]),
   ]);
+  // Over a GB, which the copies share.
+  const windows = join(freshWine, "drive_c", "windows");
+  await rename(windows, join(work, "windows"));
+  await symlink(join(work, "windows"), windows);
+}
+
+/** The installer a release would bundle, in one language. */
+async function bundle(language: string, target: string): Promise<string> {
+  const release = join(target, TARGET, "release");
+  await mkdir(release, { recursive: true });
   // No page shows the app: any program does for it.
   await copyFile(reader, join(release, "zencopy.exe"));
   await truncate(join(release, "zencopy.exe"), APP_BYTES);
@@ -300,50 +369,44 @@ async function readPages(language: string, work: string): Promise<Control[][]> {
       "--config",
       JSON.stringify(config),
     ],
-    { cwd: ROOT, env: { ...process.env, CARGO_TARGET_DIR: work } },
+    { cwd: ROOT, env: { ...process.env, CARGO_TARGET_DIR: target } },
   );
   const bundled = join(release, "bundle", "nsis");
   const [installer] = await readdir(bundled);
-  // A Wine of its own, where the app was never installed, and nothing of this
-  // environment, under which its server can abort.
-  const env = {
-    PATH: process.env["PATH"],
-    HOME: work,
-    LC_ALL: "C.UTF-8",
-    WINEPREFIX: join(work, "wine"),
-    WINEDEBUG: "-all",
-    WINEDLLOVERRIDES: "mscoree,mshtml=",
-  };
-  try {
-    await run("xvfb-run", ["-a", "wine", reader, join(bundled, installer), controls], { env });
-    const pages = pagesOf(await readFile(controls, "utf8"));
-    if (pages.length !== PAGES.length) {
-      throw new Error(`the installer has ${pages.length} pages, not ${PAGES.length}`);
-    }
-    return pages;
-  } finally {
-    // It outlives the program, and its files are about to go.
-    await run("wineserver", ["-w"], { env });
-  }
+  return join(bundled, installer);
 }
 
-async function drawInstaller(locale: string, language: string): Promise<void> {
-  const work = await mkdtemp(join(tmpdir(), "zencopy-installer-"));
-  try {
-    const pages = await readPages(language, work);
-    const out = join(ROOT, "site", "public", locale, "screenshots");
-    await Promise.all(
-      PAGES.map(async (name, index) => {
-        const file = join(out, `win-installer-${name}.svg`);
-        await writeFile(file, pictureOf(pages[index], locale));
-        console.log(`wrote ${relative(ROOT, file)}`);
-      }),
-    );
-  } finally {
-    await rm(work, { recursive: true, force: true, maxRetries: 5 });
+async function drawInstaller(locale: Locale, screen: number): Promise<void> {
+  const own = join(work, locale);
+  const installer = await bundle(LANGUAGES[locale], own);
+  const prefix = join(own, "wine");
+  const controls = join(own, "controls.tsv");
+  await run("cp", ["-a", freshWine, prefix]);
+  await wine(prefix, screen, [reader, installer, controls]);
+  const pages = pagesOf(await readFile(controls, "utf8"));
+  if (pages.length !== PAGES.length) {
+    throw new Error(`${locale}: the installer has ${pages.length} pages, not ${PAGES.length}`);
   }
+  const out = join(ROOT, "site", "public", locale.toLowerCase(), "screenshots");
+  await Promise.all(
+    PAGES.map((name, index) =>
+      writeFile(join(out, `win-installer-${name}.svg`), pictureOf(pages[index], locale)),
+    ),
+  );
+  console.log(`ok ${relative(ROOT, out)}/win-installer-{${PAGES.join(",")}}.svg`);
 }
 
-await Promise.all(
-  Object.entries(LANGUAGES).map(([locale, language]) => drawInstaller(locale, language)),
-);
+try {
+  await prepare();
+  const waiting = locales.values();
+  await Promise.all(
+    Array.from({ length: availableParallelism() }, async (_, lane) => {
+      for (const locale of waiting) {
+        // oxlint-disable-next-line no-await-in-loop -- one at a time on each core
+        await drawInstaller(locale, 100 * (lane + 1));
+      }
+    }),
+  );
+} finally {
+  await rm(work, { recursive: true, force: true, maxRetries: 5 });
+}

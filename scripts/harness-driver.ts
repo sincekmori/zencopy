@@ -2,13 +2,14 @@
 // (scripts/screenshot.ts) and `bun run demo-video` (scripts/demo-video.ts):
 // the CLI flag syntax, the dev server the harness is served by (the run's
 // own, in this process), the locale filter, the harness page's URL, and the
-// seed of its driver global.
+// seed of its driver global. `bun run installer-pictures` takes its flag and
+// its locales from here too.
 /* oxlint-disable no-underscore-dangle -- the dunder name is the harness's
    driver global, spoken as it is. */
 import { join } from "node:path";
 import type { BrowserContext } from "playwright";
 import { createServer } from "vite";
-import { LOCALES } from "../src/lib/messages/index.ts";
+import { type Locale, LOCALES } from "../src/lib/messages/index.ts";
 
 /** The repository root. */
 export const ROOT = join(import.meta.dirname, "..");
@@ -46,7 +47,7 @@ export function takeSwitch(args: string[], flag: string): boolean {
 
 /** The app locales a `--locale` filter selects — all of them without one;
  *  a code the app does not know is fatal. */
-export function localesMatching(only: string | undefined): string[] {
+export function localesMatching(only: string | undefined): Locale[] {
   const all = LOCALES.map((entry) => entry.value);
   const matching = all.filter(
     (value) => only === undefined || value.toLowerCase() === only.toLowerCase(),

@@ -39,7 +39,7 @@ Each script's header says what it takes and what it does.
 - `ZENCOPY_FAKE_UPDATE=9.9.9 bun tauri dev` — fakes an available update, to exercise the update UI without publishing a release
 - `bun run screenshot [scenario …] [--locale <code>]` — the app's screens per locale, for the docs, in headless WebKit (one-time `bunx playwright install webkit`); commit only the shots a doc actually uses
 - `bun run demo-video [--locale <code>] [--record]` — the docs' demo videos: a plain run replays the recordings and calls no model, `--record` has the model answer afresh and needs `GEMINI_API_KEY`; needs ffmpeg 9 on PATH besides the screenshot prerequisites
-- `bun run installer-pictures` — the Windows installer's pages as SVGs, for the docs, read off the installer under Wine; on Linux only
+- `bun run installer-pictures [--locale <code>]` — the Windows installer's pages as SVGs, for the docs, read off the installer under Wine; on Linux only
 - The windows open without the app: on the dev server (`bun run dev`), `/screenshot.html` renders one over a mock of Tauri's IPC — `?window=popup&screenshot=popup-result`, `?tab=prompts`, `?window=about`, each with `&locale=<code>`; [src/lib/screenshot-scenarios.ts](src/lib/screenshot-scenarios.ts) lists the parameters.
   The frontend has no test runner: lint, `tsc` and this page are its checks.
 
@@ -112,7 +112,7 @@ Nothing asks for the rest:
 - the demo videos' captions ([scripts/demo-video/captions.ts](scripts/demo-video/captions.ts)) and the overview figure's labels ([site/src/lib/overview-diagram.ts](site/src/lib/overview-diagram.ts))
 - a `LANDING_LOCALES` entry and its copy in [site/src/components/landing-copy.ts](site/src/components/landing-copy.ts), and each sidebar label's `translations` in [site/astro.config.mjs](site/astro.config.mjs)
 - the docs under `site/src/content/docs/<code>/`
-- then `bun run screenshot --locale <code>` and `bun run demo-video --record --locale <code>` for its screenshots and videos
+- then `bun run screenshot --locale <code>`, `bun run installer-pictures --locale <code>` and `bun run demo-video --record --locale <code>` for its pictures and videos
 
 ## Prose (Markdown)
 
